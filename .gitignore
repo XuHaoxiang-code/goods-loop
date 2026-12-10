@@ -21,3 +21,4 @@ data/clean/*
 report/figures/*
 !report/figures/.gitkeep
 report/rec.db
+report/metrics.csv

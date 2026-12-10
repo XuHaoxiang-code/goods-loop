@@ -1,17 +1,31 @@
 [project]
 name = "goods-loop"
 version = "0.1.0"
-description = "Add your description here"
+description = "商品推荐实验：数据清洗 → 画像 → 相似度 → 内容/协同过滤推荐 → 评估 → 可视化与 Web 展示"
 readme = "README.md"
 authors = [
     { name = "XuHaoxiang", email = "12214546+xu-haoxiangone@user.noreply.gitee.com" }
 ]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+    "pyyaml>=6.0",
+    "jinja2>=3.1",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
 
-[project.scripts]
-goods-loop = "goods_loop:main"
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4",
+]
 
-[build-system]
-requires = ["uv_build>=0.13.13,<0.14.0"]
-build-backend = "uv_build"
+# 本项目是脚本式实验代码（src/ 下平铺模块），不作为可安装包构建
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100

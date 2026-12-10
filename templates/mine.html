@@ -2,22 +2,30 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>我的推荐 - goods-loop</title>
+    <title>我的推荐 - 校园好物循环</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="site-header">
     <h1>我的推荐</h1>
+    <!-- 功能 20：用户下拉选择，切换后刷新本页 -->
+    <form method="get" action="/mine">
+        <label>选择用户：<select name="user_id"></select></label>
+        <button type="submit">查看推荐</button>
+    </form>
 </header>
 <main>
-    <!-- 功能 20：用户画像 + 个性化推荐列表 -->
-    <section id="profile">
-        <h2>用户画像</h2>
-        <p class="placeholder">TODO：展示用户基本信息与标签</p>
+    <!-- 功能 20 上半部分：该用户的评分记录 -->
+    <section id="rating-history">
+        <h2>我的评分记录</h2>
+        <p class="placeholder">TODO：列出用户评过分的物品、分数、行为、时间</p>
     </section>
+    <!-- 功能 20 下半部分：Top-10 推荐 -->
     <section id="recommendations">
-        <h2>推荐商品</h2>
-        <p class="placeholder">TODO：展示 TOP_N 推荐结果与推荐理由</p>
+        <h2>为你推荐</h2>
+        <p class="placeholder">
+            TODO：每条列出物品名、得分、method 来源标记（content / usercf / both / popular）与中文推荐理由
+        </p>
     </section>
 </main>
 </body>

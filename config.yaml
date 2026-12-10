@@ -68,6 +68,7 @@ recommend:
   neighbor_k: 20        # NEIGHBOR_K
   min_score: 1
   max_score: 5
+  high_score: 4        # 达到该分数视为"高分"，用于内容推荐与协同过滤
   test_ratio: 0.2       # 每个用户留作测试集的比例
   cold_start_threshold: 3   # 评分数少于该值视为新用户
   similar_items: 6      # 物品详情页展示的相似物品数

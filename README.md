@@ -1,58 +1,64 @@
-# goods-loop 商品推荐实验
+# 校园好物循环智能推荐系统（goods-loop）
 
 - 姓名：TODO
 - 学号：TODO
+- 班级：26 级数据科学与大数据技术 TODO 班
 
 ## 环境
 
 | 项 | 要求 |
 | --- | --- |
-| Python | 3.11（见 `.python-version`，要求 3.11–3.14） |
-| 包管理 | [uv](https://docs.astral.sh/uv/) |
+| Python | 3.12（见 `.python-version`） |
+| 包管理 | [uv](https://docs.astral.sh/uv/)，不使用 pip |
 | 依赖 | 见 `pyproject.toml`（pandas / numpy / matplotlib / pyyaml / jinja2 / fastapi / uvicorn） |
-| 配置 | 所有列名、路径、`TOP_N`、`NEIGHBOR_K` 均在 `config.yaml` |
+| 配置 | 列名、路径、`TOP_N`、`NEIGHBOR_K` 全部在 `config.yaml`，代码中不硬编码 |
 
 ```bash
-uv sync --group dev     # 安装依赖
-uv run ruff check src/  # 检查
+uv sync --group dev     # 按 pyproject.toml 装齐依赖
+uv run ruff check src/  # 代码检查
 ```
 
 ## 数据来源
 
-原始数据放在 `data/raw/`：
+`data/raw/` 下三份 UTF-8 CSV（第一行为列名），数据为课堂提供的合成数据，不含真实个人信息：
 
-| 文件 | 说明 |
+| 文件 | 列 |
 | --- | --- |
-| `users.csv` | 用户表（ID、年龄、性别、职业） |
-| `items.csv` | 商品表（ID、名称、类目、价格） |
-| `ratings.csv` | 评分表（用户、商品、评分、时间戳） |
+| `users.csv` | `user_id, name, college, dorm_building, grade` |
+| `items.csv` | `item_id, title, category, price_orig, tags, published_at` |
+| `ratings.csv` | `rating_id, user_id, item_id, rating, behavior, created_at` |
 
-TODO：补充数据来源（课程提供 / 公开数据集名称与链接）、规模（用户数 / 商品数 / 评分数）、稀疏度。
+规模与问题分布（缺失、重复、越界、写法不一致等）见 `report/quality.md`。
 
 ## 算法流程
 
-| 环节 | 模块 | 功能编号 | 产物 |
+先切分、后训练，避免数据泄漏。`src/main.py` 按下列顺序一条命令跑完：
+
+| 顺序 | 功能 | 模块 | 产物 |
 | --- | --- | --- | --- |
-| 读数据 | `src/load.py` | 1 | 三张原始表 |
-| 质检 | `src/quality.py` | 2 | `report/quality.md` |
-| 清洗 | `src/clean.py` | 3 | `data/clean/*.csv` |
-| 画像与标签 | `src/profile.py` | 4、5 | 用户画像、商品标签 |
-| 评分矩阵 | `src/matrix.py` | 6 | `data/clean/rating_matrix.csv` |
-| 相似度与近邻 | `src/similarity.py` | 7、8 | 用户相似度、Top-K 近邻 |
-| 内容推荐 | `src/content.py` | 9 | 内容召回结果 |
-| 协同过滤 | `src/usercf.py` | 10、11 | UserCF 结果、兜底结果 |
-| 合并与理由 | `src/merge.py` | 12 | TOP_N 推荐 + 理由 |
-| 图表 | `src/charts.py` | 13、14 | `report/figures/*.png` |
-| 切分与指标 | `src/metrics.py` | 15、16 | `report/compare.md` |
-| 建库与查询 | `src/db.py` | 18、19 | `report/rec.db` |
-| Web 页面 | `src/web.py` | 20、21 | `/mine`、`/item` |
-| 一键入口 | `src/main.py` | 22 | 全流程串联 |
+| 1 | 原始数据导入 | `src/load.py` | 三张表 + 概览打印 |
+| 2 | 数据质量检查 | `src/quality.py` | `report/quality.md` |
+| 3 | 清洗与落盘 | `src/clean.py` | `data/clean/*_clean.csv` |
+| 4 | 训练/测试划分 | `src/metrics.py` | `data/clean/train.csv`、`test.csv` |
+| 5 | 用户画像、物品标签 | `src/profile.py` | `user_profile.csv`、`item_tags.csv`、`item_profile.csv` |
+| 6 | 评分矩阵与填充率 | `src/matrix.py` | `data/clean/rating_matrix.csv` |
+| 7 | 用户余弦相似 + K 近邻、物品 Jaccard | `src/similarity.py` | `user_sim.csv`、`item_sim.csv` |
+| 8 | 内容推荐 / 协同过滤 / 兜底 | `src/content.py`、`src/usercf.py` | `content_topn.csv`、`cf_topn.csv` |
+| 9 | 双路合并与理由 | `src/merge.py` | `data/clean/recommendations.csv` |
+| 10 | 指标与对比结论 | `src/metrics.py` | `report/metrics.csv`、`report/compare.md` |
+| 11 | 统计图 | `src/charts.py` | `report/figures/*.png` |
+| 12 | 建库入库与查询 | `src/db.py` | `report/rec.db` |
+| 13 | Web 页面 | `src/web.py` | `/mine`、`/item` |
+| — | 一键入口 | `src/main.py` | 一条命令从 CSV 到网页 |
 
 ## 结果
 
-TODO：填写核心指标（Precision@K / Recall@K / HitRate）、算法对比结论与关键图表。
+TODO：填写 Precision@10、Recall@10、Coverage 三个指标，以及两路对比结论。
 
-图表见 `report/figures/`，对比数据见 `report/compare.md`。
+- 指标表：`report/metrics.csv`
+- 双路对比：`report/compare.md`
+- 图表：`report/figures/`
+- 数据库：`report/rec.db`（4 张表，`recommendations` 有数据）
 
 ## 复现步骤
 
@@ -60,17 +66,17 @@ TODO：填写核心指标（Precision@K / Recall@K / HitRate）、算法对比�
 # 1. 安装依赖
 uv sync --group dev
 
-# 2. 按 config.yaml 准备的原始数据放入 data/raw/
-#    users.csv  items.csv  ratings.csv
+# 2. 确认 data/raw/ 下已有 users.csv、items.csv、ratings.csv
 
-# 3. 一键跑完全流程（质检 → 清洗 → 推荐 → 评估 → 图表 → 入库）
+# 3. 一键跑通（清洗 → 切分 → 画像 → 矩阵 → 相似度 → 双路推荐 → 合并 → 指标 → 图 → 入库 → 起服务）
 uv run python src/main.py
 
-# 4. 启动 Web 展示
-uv run uvicorn web:app --app-dir src --reload --host 0.0.0.0 --port 8888
-# 访问 http://127.0.0.1:8888/mine?user_id=<uid>
-#      http://127.0.0.1:8888/item?item_id=<iid>
+# 4. 浏览器访问
+#    http://127.0.0.1:8000/mine?user_id=<uid>   我的推荐页
+#    http://127.0.0.1:8000/item?item_id=<iid>   物品详情页
 
 # 5. 查看报告
-#    report/quality.md  compare.md  decision.md  defense.md  errors.md
+#    report/quality.md  metrics.csv  compare.md  decision.md  defense.md  errors.md
 ```
+
+> 验收自检：删除 `data/clean/` 与 `report/rec.db` 后，重新执行第 3 步，必须仍能一键跑到网页。

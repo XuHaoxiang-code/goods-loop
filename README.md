@@ -1,26 +1,33 @@
 # 校园好物循环智能推荐系统（goods-loop）
 
-- 姓名：TODO
-- 学号：TODO
-- 班级：26 级数据科学与大数据技术 TODO 班
+一个面向校园二手物品流转场景的推荐实验项目：从带脏数据的原始 CSV 出发，完成**数据质检 → 清洗 → 训练/测试切分 → 用户/物品画像 → 评分矩阵 → 相似度计算 → 内容推荐 + 协同过滤 + 冷启动兜底 → 双路合并 → 指标评估 → 可视化 → 入库 → Web 展示**的全链路，并提供**用户注册 / 登录**门禁，只有登录用户才能查看推荐与物品详情。
 
-## 环境
+> 课程作业个人信息（请替换为本人实际信息）：
+> - 姓名：TODO
+> - 学号：TODO
+> - 班级：26 级数据科学与大数据技术 TODO 班
+
+## 环境与依赖
 
 | 项 | 要求 |
 | --- | --- |
-| Python | 3.12（见 `.python-version`） |
+| Python | 3.12（见 `.python-version`，`pyproject.toml` 要求 `>=3.12`） |
 | 包管理 | [uv](https://docs.astral.sh/uv/)，不使用 pip |
-| 依赖 | 见 `pyproject.toml`（pandas / numpy / matplotlib / pyyaml / jinja2 / fastapi / uvicorn） |
-| 配置 | 列名、路径、`TOP_N`、`NEIGHBOR_K` 全部在 `config.yaml`，代码中不硬编码 |
+| 运行依赖 | `pandas` / `numpy` / `matplotlib` / `pyyaml` / `jinja2` / `fastapi` / `uvicorn` / `python-multipart` / `itsdangerous`（见 `pyproject.toml`） |
+| 开发依赖 | `pytest` / `ruff` / `httpx`（`--group dev`） |
+| 配置 | 列名、路径、`TOP_N`、`NEIGHBOR_K`、Web 端口、会话密钥、注册校验规则全部在 `config.yaml`，代码中不硬编码 |
 
 ```bash
-uv sync --group dev     # 按 pyproject.toml 装齐依赖
-uv run ruff check src/  # 代码检查
+uv sync --group dev       # 装齐依赖（含开发依赖）
+uv run ruff check src/    # 代码检查
+uv run ruff format src/   # 代码格式化
 ```
+
+> 生产环境请通过环境变量 `GOODS_LOOP_SESSION_SECRET` 覆盖 `config.yaml` 中的开发用会话密钥。
 
 ## 数据来源
 
-`data/raw/` 下三份 UTF-8 CSV（第一行为列名），数据为课堂提供的合成数据，不含真实个人信息：
+`data/raw/` 下三份 UTF-8 CSV（第一行为列名），为合成模拟数据，不含真实个人信息：
 
 | 文件 | 列 |
 | --- | --- |
@@ -28,41 +35,90 @@ uv run ruff check src/  # 代码检查
 | `items.csv` | `item_id, title, category, price_orig, tags, published_at` |
 | `ratings.csv` | `rating_id, user_id, item_id, rating, behavior, created_at` |
 
-规模与问题分布（缺失、重复、越界、写法不一致等）见 `report/quality.md`。
+当前规模（实际统计，见 `report/quality.md`）：
 
-> 当前 `data/raw/` 下为模拟数据（`uv run python scratch/gen_raw_data.py` 可重新生成）：
-> users 312 行、items 522 行、ratings 9014 行，已刻意注入缺失、重复、越界、格式不一致等脏数据。
-> 换成课堂真实数据后，直接重跑 `src/main.py` 即可。
+| 表 | 原始行数 | 清洗后行数 |
+| --- | ---: | ---: |
+| users | 312 | 310 |
+| items | 522 | 520 |
+| ratings | 9014 | 8997 |
 
-## 算法流程
+说明：
+- 原始数据已刻意注入缺失、重复、越界、写法不一致、孤儿引用等脏数据，用于验证质检与清洗模块。
+- `items.csv` 使用**真实校园二手物品名称**（教材、数码、服饰、运动、生活、美妆、文具、电器 8 个品类），价格按品类合理定价并在典型二手价附近浮动；`title + tags` 共同充当物品描述，`item_id` 仅作内部主键与路由参数，页面不向用户展示。
+- 重新生成模拟数据：`uv run python scratch/gen_raw_data.py`；换成真实数据后直接重跑 `src/main.py` 即可。
 
-先切分、后训练，避免数据泄漏。`src/main.py` 按下列顺序一条命令跑完：
+## 功能与算法流程
 
-| 顺序 | 功能 | 模块 | 产物 |
+先切分、后训练，避免数据泄漏。`src/main.py` 一条命令跑完下列流程：
+
+| 顺序 | 功能 | 模块 | 主要产物 |
 | --- | --- | --- | --- |
 | 1 | 原始数据导入 | `src/load.py` | 三张表 + 概览打印 |
 | 2 | 数据质量检查 | `src/quality.py` | `report/quality.md` |
 | 3 | 清洗与落盘 | `src/clean.py` | `data/clean/*_clean.csv` |
 | 4 | 训练/测试划分 | `src/metrics.py` | `data/clean/train.csv`、`test.csv` |
-| 5 | 用户画像、物品标签 | `src/profile.py` | `user_profile.csv`、`item_tags.csv`、`item_profile.csv` |
+| 5 | 用户画像、物品标签拆分与画像 | `src/profile.py` | `user_profile.csv`、`item_tags.csv`、`item_profile.csv` |
 | 6 | 评分矩阵与填充率 | `src/matrix.py` | `data/clean/rating_matrix.csv` |
-| 7 | 用户余弦相似 + K 近邻、物品 Jaccard | `src/similarity.py` | `user_sim.csv`、`item_sim.csv` |
-| 8 | 内容推荐 / 协同过滤 / 兜底 | `src/content.py`、`src/usercf.py` | `content_topn.csv`、`cf_topn.csv` |
-| 9 | 双路合并与理由 | `src/merge.py` | `data/clean/recommendations.csv` |
-| 10 | 指标与对比结论 | `src/metrics.py` | `report/metrics.csv`、`report/compare.md` |
-| 11 | 统计图 | `src/charts.py` | `report/figures/*.png` |
-| 12 | 建库入库与查询 | `src/db.py` | `report/rec.db` |
-| 13 | Web 页面 | `src/web.py` | `/mine`、`/item` |
+| 7 | 用户余弦相似度 + K 近邻 | `src/similarity.py` | `data/clean/user_sim.csv` |
+| 8 | 物品 Jaccard 相似度 | `src/similarity.py` | `data/clean/item_sim.csv` |
+| 9 | 内容推荐（基于高分物品的标签相似） | `src/content.py` | `data/clean/content_topn.csv` |
+| 10 | 协同过滤推荐（基于用户近邻） | `src/usercf.py` | `data/clean/cf_topn.csv` |
+| 11 | 冷启动兜底（热门物品） | `src/usercf.py` | 并入推荐结果 |
+| 12 | 双路合并与推荐理由 | `src/merge.py` | `data/clean/recommendations.csv` |
+| 13 | 指标评估与双路对比结论 | `src/metrics.py` | `report/metrics.csv`、`report/compare.md` |
+| 14 | 统计图表 | `src/charts.py` | `report/figures/*.png` |
+| 15 | 建库入库 | `src/db.py` + `schema.sql` | `report/rec.db` |
+| 16 | Web 展示（需登录） | `src/web.py` + `templates/` | `/login`、`/register`、`/mine`、`/item` |
+| — | 用户注册 / 登录 / 会话 | `src/auth.py` | `accounts` 表（`schema.sql`） |
 | — | 一键入口 | `src/main.py` | 一条命令从 CSV 到网页 |
 
-## 结果
+## 用户模块（注册 / 登录门禁）
 
-TODO：填写 Precision@10、Recall@10、Coverage 三个指标，以及两路对比结论。
+- `src/auth.py` 提供密码哈希、账号读写、输入校验与会话读写；密码用 **PBKDF2-HMAC-SHA256 + 每账号独立盐**哈希存储，绝不存明文。
+- 账号表 `accounts` 与推荐数据集的 `users` 表**相互独立**：账号只是「登录门禁」，登录后仍从页面下拉框选择 `U0001~Uxxxx` 查看对应数据集用户的推荐。
+- `src/web.py` 接入 `SessionMiddleware`（签名 cookie），`/mine` 与 `/item` 均需登录，未登录访问会 303 跳转到 `/login`；注册成功后自动登录。
+- 路由：`GET /`（→ `/mine`）、`GET/POST /login`、`GET/POST /register`、`GET /logout`、`GET /mine`、`GET /item`。
 
-- 指标表：`report/metrics.csv`
-- 双路对比：`report/compare.md`
-- 图表：`report/figures/`
-- 数据库：`report/rec.db`（4 张表，`recommendations` 有数据）
+## 评估结果
+
+在测试集（300 个有高分记录的用户）上的双路对比（见 `report/compare.md`、`report/metrics.csv`）：
+
+| 方法 | Precision@10 | Recall@10 | Coverage | 命中数 | 评估用户数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 内容推荐 content | 0.0023 | 0.0233 | 0.6981 | 7 | 300 |
+| 协同过滤 usercf | 0.0020 | 0.0200 | 0.9019 | 6 | 300 |
+
+结论：准确率与召回率上内容推荐略优；覆盖率上协同过滤更高，对长尾物品更友好。最终两路合并并对冷启动用户走热门兜底。
+
+- 评分矩阵：300 用户 × 500 物品，填充率 5.80%（稀疏度 94.20%）。
+- 合并推荐：310 个用户，共 3100 条（`data/clean/recommendations.csv`）。
+- 图表：`report/figures/`（评分分布、品类 Top、矩阵热力图、双路对比）。
+- 数据库：`report/rec.db`（`users` / `items` / `ratings` / `recommendations` / `accounts`）。
+
+## 项目结构
+
+```
+goods-loop/
+├── config.yaml            # 全部配置：路径 / 列名 / 推荐参数 / Web / 会话 / 注册校验
+├── schema.sql             # 数据库建表脚本（含 accounts 账号表）
+├── src/                   # 实验代码（平铺模块，不作为可安装包）
+│   ├── main.py            # 一键入口（含 --no-server 选项）
+│   ├── load.py quality.py clean.py metrics.py
+│   ├── profile.py matrix.py similarity.py
+│   ├── content.py usercf.py merge.py
+│   ├── charts.py db.py
+│   ├── web.py             # FastAPI 应用 + 路由 + 登录门禁
+│   └── auth.py            # 注册 / 登录 / 密码哈希 / 会话
+├── templates/             # Jinja2 模板（mine / item / login / register，玻璃拟态风格）
+├── static/                # style.css
+├── data/
+│   ├── raw/               # 原始 CSV（模拟数据，可由 scratch/gen_raw_data.py 重生成）
+│   └── clean/             # 清洗后与各阶段产物（.gitignore，运行时生成）
+├── report/                # 质检报告 / 指标 / 对比 / 图表 / rec.db（部分运行时生成）
+├── scratch/               # 一次性脚本（gen_raw_data.py，不进主线）
+└── tests/                 # pytest 测试（74 条，覆盖各模块与两个 Web 页面）
+```
 
 ## 复现步骤
 
@@ -71,16 +127,32 @@ TODO：填写 Precision@10、Recall@10、Coverage 三个指标，以及两路对
 uv sync --group dev
 
 # 2. 确认 data/raw/ 下已有 users.csv、items.csv、ratings.csv
+#    （仓库已自带模拟数据；如需重生成：uv run python scratch/gen_raw_data.py）
 
-# 3. 一键跑通（清洗 → 切分 → 画像 → 矩阵 → 相似度 → 双路推荐 → 合并 → 指标 → 图 → 入库 → 起服务）
+# 3. 一键跑通：质检 → 清洗 → 切分 → 画像 → 矩阵 → 相似度
+#    → 双路推荐 + 兜底 → 合并 → 指标 → 图表 → 入库 → 起 Web 服务
 uv run python src/main.py
+#    只跑离线流程不启动服务（用于测试 / CI）：
+#    uv run python src/main.py --no-server
 
-# 4. 浏览器访问
-#    http://127.0.0.1:8000/mine?user_id=<uid>   我的推荐页
-#    http://127.0.0.1:8000/item?item_id=<iid>   物品详情页
+# 4. 浏览器访问（需先注册 / 登录）
+#    http://127.0.0.1:8000/             → 自动跳转 /mine
+#    http://127.0.0.1:8000/login         登录
+#    http://127.0.0.1:8000/register      注册（成功后自动登录）
+#    http://127.0.0.1:8000/mine          我的推荐页（登录后可切换数据集用户）
+#    http://127.0.0.1:8000/item          物品详情页
 
 # 5. 查看报告
 #    report/quality.md  metrics.csv  compare.md  decision.md  defense.md  errors.md
 ```
 
 > 验收自检：删除 `data/clean/` 与 `report/rec.db` 后，重新执行第 3 步，必须仍能一键跑到网页。
+
+## 测试
+
+```bash
+uv run pytest            # 运行全部 74 条测试
+uv run pytest tests/ -q  # 简洁输出
+```
+
+测试覆盖：数据加载、质检、清洗、切分、画像、矩阵、相似度、内容推荐、协同过滤、合并、指标、图表、入库、用户模块，以及 `/mine`、`/item` 两个页面的渲染与登录门禁。

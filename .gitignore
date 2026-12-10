@@ -22,3 +22,10 @@ report/figures/*
 !report/figures/.gitkeep
 report/rec.db
 report/metrics.csv
+
+# 运行时日志与 UI 预览截图（本地调试产物）
+report/run_full.log
+report/ui_preview/
+
+# 工具临时目录
+.trae-html-share-packages/

@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "XuHaoxiang", email = "12214546+xu-haoxiangone@user.noreply.gitee.com" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "pandas>=2.2",
     "numpy>=1.26",

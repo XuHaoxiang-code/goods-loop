@@ -1,54 +1,67 @@
 # 数据质检报告
 
-> 由 `src/quality.py`（功能 2）生成，每项必须写具体条数。
+> 由 `src/quality.py`（功能 2）根据 `data/raw/` 自动生成，条数均为实际统计值。
 
 ## 1. 数据规模
 
 | 表 | 行数 | 列数 |
 | --- | --- | --- |
-| users | TODO | 5 |
-| items | TODO | 6 |
-| ratings | TODO | 6 |
+| users | 312 | 5 |
+| items | 522 | 6 |
+| ratings | 9014 | 6 |
 
-## 2. users
+## 2. users 用户表
 
-| 问题 | 列 | 条数 |
+| 问题 | 涉及列 | 条数 |
 | --- | --- | --- |
-| 主键重复 | `user_id` | TODO |
-| 缺失值 | `name` / `college` / `dorm_building` / `grade` | TODO |
-| 写法不统一 | `grade`、`college` | TODO |
-| 整行重复 | — | TODO |
+| 主键重复（重复行数） | `user_id` | 2 |
+| 完全重复的记录 | `整行` | 1 |
+| 缺失值 | `college` | 1 |
+| 缺失值 | `dorm_building` | 1 |
+| 缺失值 | `grade` | 1 |
+| 写法不统一（非大一/大二/大三/大四） | `grade` | 4 |
 
-## 3. items
+## 3. items 物品表
 
-| 问题 | 列 | 条数 |
+| 问题 | 涉及列 | 条数 |
 | --- | --- | --- |
-| 主键重复 | `item_id` | TODO |
-| 缺失值 | `title` / `category` | TODO |
-| 非数值 / 负数 | `price_orig` | TODO |
-| 分隔符异常（空 tags、连续分号等） | `tags` | TODO |
-| 日期格式不统一 | `published_at` | TODO |
-| 同义异写 | `category` | TODO |
+| 主键重复（重复行数） | `item_id` | 2 |
+| 完全重复的记录 | `整行` | 1 |
+| 缺失值 | `title` | 3 |
+| 缺失值 | `category` | 2 |
+| 缺失值 | `price_orig` | 4 |
+| 缺失值 | `tags` | 1 |
+| 非数值（含单位、文字、字母） | `price_orig` | 3 |
+| 负数 | `price_orig` | 1 |
+| 同义异写或非标准分类 | `category` | 4 |
+| 空标签或首尾/连续分号 | `tags` | 2 |
+| 无法解析的日期格式 | `published_at` | 1 |
 
-## 4. ratings
+## 4. ratings 评分表
 
-| 问题 | 列 | 条数 |
+| 问题 | 涉及列 | 条数 |
 | --- | --- | --- |
-| 非数值评分 | `rating` | TODO |
-| 评分越界（<1 或 >5） | `rating` | TODO |
-| 缺失值 | `rating` / `behavior` / `created_at` | TODO |
-| 重复评分 | (`user_id`, `item_id`) 组合 | TODO |
-| 非法行为类型 | `behavior` | TODO |
-| 孤儿记录（用户 / 物品不存在） | `user_id` / `item_id` | TODO |
-| 日期格式异常 | `created_at` | TODO |
+| 缺失值 | `behavior` | 1 |
+| 缺失值 | `created_at` | 1 |
+| 缺失值 | `rating` | 1 |
+| 非数值评分 | `rating` | 1 |
+| 越界（不在 1-5） | `rating` | 2 |
+| 重复记录编号（重复行数） | `rating_id` | 3 |
+| 同一用户对同一物品重复评分 | `user_id+item_id` | 6 |
+| 非法行为类型 | `behavior` | 1 |
+| 孤儿记录（用户不存在） | `user_id` | 3 |
+| 孤儿记录（物品不存在） | `item_id` | 3 |
+| 无法解析的日期格式 | `created_at` | 0 |
 
 ## 5. 跨表检查
 
-| 问题 | 条数 |
-| --- | --- |
-| 一条评分都没有的孤立用户 | TODO |
-| 无人评分的物品 | TODO |
+| 问题 | 涉及列 | 条数 |
+| --- | --- | --- |
+| 一条评分都没有的孤立用户 | `user_id` | 10 |
+| 无人评分的物品 | `item_id` | 20 |
 
 ## 6. 结论
 
-TODO：哪些问题必须清洗、哪些可以保留，清洗规则如何确定。
+- 共检查出 29 类问题，累计 86 条（同一行可能命中多类问题）。
+- 处理原则：主键重复与完全重复行去重；无法解析的评分与越界评分剔除；缺失字段按「未知/默认值」补齐；分类与年级等文本统一为标准写法；孤儿评分直接删除；日期统一为 `YYYY-MM-DD HH:MM:SS`。
+- 清洗前后行数对比见功能 3 的运行日志与 `data/clean/` 下的三份 CSV。

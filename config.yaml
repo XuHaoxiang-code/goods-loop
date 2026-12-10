@@ -1,0 +1,48 @@
+# 全局配置：列名 / 路径 / TOP_N / NEIGHBOR_K 全部集中在此处
+
+# ============ 路径 ============
+paths:
+  raw_dir: data/raw
+  clean_dir: data/clean
+  report_dir: report
+  figures_dir: report/figures
+  db_path: report/rec.db
+
+  users_raw: data/raw/users.csv
+  items_raw: data/raw/items.csv
+  ratings_raw: data/raw/ratings.csv
+
+  users_clean: data/clean/users_clean.csv
+  items_clean: data/clean/items_clean.csv
+  ratings_clean: data/clean/ratings_clean.csv
+  matrix_clean: data/clean/rating_matrix.csv
+
+# ============ 列名（按实际数据文件修改） ============
+columns:
+  users:
+    id: user_id
+    age: age
+    gender: gender
+    occupation: occupation
+  items:
+    id: item_id
+    name: item_name
+    category: category
+    price: price
+  ratings:
+    user: user_id
+    item: item_id
+    score: rating
+    timestamp: timestamp
+
+# ============ 推荐参数 ============
+recommend:
+  top_n: 10           # TOP_N：每个用户输出的推荐条数
+  neighbor_k: 20      # NEIGHBOR_K：最近邻数量
+  min_score: 1        # 评分最小值
+  max_score: 5        # 评分最大值
+  test_ratio: 0.2     # 评估集切分比例
+
+# ============ 数据库 ============
+database:
+  schema: schema.sql

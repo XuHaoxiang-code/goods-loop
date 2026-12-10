@@ -52,8 +52,20 @@ def build_db(tmp_path: Path) -> dict:
     return cfg
 
 
-def test_mine_page_renders_history_and_recs(tmp_path):
+def authed_client(tmp_path: Path) -> TestClient:
+    """注册一个账号并完成登录，返回已登录的 TestClient（cookie 自动保持）。"""
     client = TestClient(create_app(build_db(tmp_path)))
+    resp = client.post(
+        "/register",
+        data={"username": "alice", "password": "secret123"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303  # 注册成功自动登录，跳转到 /mine
+    return client
+
+
+def test_mine_page_renders_history_and_recs(tmp_path):
+    client = authed_client(tmp_path)
     resp = client.get("/mine?user_id=U1")
     assert resp.status_code == 200
     assert "数据结构" in resp.text  # 评分记录里的物品名
@@ -63,7 +75,7 @@ def test_mine_page_renders_history_and_recs(tmp_path):
 
 
 def test_mine_page_default_user_and_unknown_user(tmp_path):
-    client = TestClient(create_app(build_db(tmp_path)))
+    client = authed_client(tmp_path)
     assert client.get("/mine").status_code == 200  # 缺省参数不崩溃
     resp = client.get("/mine?user_id=NOPE")
     assert resp.status_code == 200
@@ -71,7 +83,7 @@ def test_mine_page_default_user_and_unknown_user(tmp_path):
 
 
 def test_item_page_renders_info_and_similar(tmp_path):
-    client = TestClient(create_app(build_db(tmp_path)))
+    client = authed_client(tmp_path)
     resp = client.get("/item?item_id=I1")
     assert resp.status_code == 200
     assert "数据结构" in resp.text      # 物品标题
@@ -81,12 +93,12 @@ def test_item_page_renders_info_and_similar(tmp_path):
 
 
 def test_item_page_unknown_item(tmp_path):
-    client = TestClient(create_app(build_db(tmp_path)))
+    client = authed_client(tmp_path)
     resp = client.get("/item?item_id=XXXX")
     assert resp.status_code == 200
     assert "未找到该物品" in resp.text
 
 
 def test_static_css_served(tmp_path):
-    client = TestClient(create_app(build_db(tmp_path)))
+    client = authed_client(tmp_path)
     assert client.get("/static/style.css").status_code == 200

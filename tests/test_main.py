@@ -69,7 +69,8 @@ def test_pipeline_runs_from_raw_and_web_works(tmp_path):
     ratings = pd.read_csv(cfg["paths"]["ratings_clean"])
     assert len(train) + len(test) == len(ratings)
 
-    # 两个页面都能正常渲染
+    # 两个页面都能正常渲染（需先注册登录）
     client = TestClient(create_app(cfg))
+    client.post("/register", data={"username": "alice", "password": "secret123"})
     assert client.get("/mine").status_code == 200
     assert client.get("/item").status_code == 200

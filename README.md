@@ -30,6 +30,10 @@ uv run ruff check src/  # 代码检查
 
 规模与问题分布（缺失、重复、越界、写法不一致等）见 `report/quality.md`。
 
+> 当前 `data/raw/` 下为模拟数据（`uv run python scratch/gen_raw_data.py` 可重新生成）：
+> users 312 行、items 522 行、ratings 9014 行，已刻意注入缺失、重复、越界、格式不一致等脏数据。
+> 换成课堂真实数据后，直接重跑 `src/main.py` 即可。
+
 ## 算法流程
 
 先切分、后训练，避免数据泄漏。`src/main.py` 按下列顺序一条命令跑完：

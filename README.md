@@ -1,39 +1,76 @@
-# goods-loop
+# goods-loop 商品推荐实验
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+- 姓名：TODO
+- 学号：TODO
 
-#### 软件架构
-软件架构说明
+## 环境
 
+| 项 | 要求 |
+| --- | --- |
+| Python | 3.11（见 `.python-version`，要求 3.11–3.14） |
+| 包管理 | [uv](https://docs.astral.sh/uv/) |
+| 依赖 | 见 `pyproject.toml`（pandas / numpy / matplotlib / pyyaml / jinja2 / fastapi / uvicorn） |
+| 配置 | 所有列名、路径、`TOP_N`、`NEIGHBOR_K` 均在 `config.yaml` |
 
-#### 安装教程
+```bash
+uv sync --group dev     # 安装依赖
+uv run ruff check src/  # 检查
+```
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 数据来源
 
-#### 使用说明
+原始数据放在 `data/raw/`：
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+| 文件 | 说明 |
+| --- | --- |
+| `users.csv` | 用户表（ID、年龄、性别、职业） |
+| `items.csv` | 商品表（ID、名称、类目、价格） |
+| `ratings.csv` | 评分表（用户、商品、评分、时间戳） |
 
-#### 参与贡献
+TODO：补充数据来源（课程提供 / 公开数据集名称与链接）、规模（用户数 / 商品数 / 评分数）、稀疏度。
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+## 算法流程
 
+| 环节 | 模块 | 功能编号 | 产物 |
+| --- | --- | --- | --- |
+| 读数据 | `src/load.py` | 1 | 三张原始表 |
+| 质检 | `src/quality.py` | 2 | `report/quality.md` |
+| 清洗 | `src/clean.py` | 3 | `data/clean/*.csv` |
+| 画像与标签 | `src/profile.py` | 4、5 | 用户画像、商品标签 |
+| 评分矩阵 | `src/matrix.py` | 6 | `data/clean/rating_matrix.csv` |
+| 相似度与近邻 | `src/similarity.py` | 7、8 | 用户相似度、Top-K 近邻 |
+| 内容推荐 | `src/content.py` | 9 | 内容召回结果 |
+| 协同过滤 | `src/usercf.py` | 10、11 | UserCF 结果、兜底结果 |
+| 合并与理由 | `src/merge.py` | 12 | TOP_N 推荐 + 理由 |
+| 图表 | `src/charts.py` | 13、14 | `report/figures/*.png` |
+| 切分与指标 | `src/metrics.py` | 15、16 | `report/compare.md` |
+| 建库与查询 | `src/db.py` | 18、19 | `report/rec.db` |
+| Web 页面 | `src/web.py` | 20、21 | `/mine`、`/item` |
+| 一键入口 | `src/main.py` | 22 | 全流程串联 |
 
-#### 特技
+## 结果
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+TODO：填写核心指标（Precision@K / Recall@K / HitRate）、算法对比结论与关键图表。
+
+图表见 `report/figures/`，对比数据见 `report/compare.md`。
+
+## 复现步骤
+
+```bash
+# 1. 安装依赖
+uv sync --group dev
+
+# 2. 按 config.yaml 准备的原始数据放入 data/raw/
+#    users.csv  items.csv  ratings.csv
+
+# 3. 一键跑完全流程（质检 → 清洗 → 推荐 → 评估 → 图表 → 入库）
+uv run python src/main.py
+
+# 4. 启动 Web 展示
+uv run uvicorn web:app --app-dir src --reload --host 0.0.0.0 --port 8888
+# 访问 http://127.0.0.1:8888/mine?user_id=<uid>
+#      http://127.0.0.1:8888/item?item_id=<iid>
+
+# 5. 查看报告
+#    report/quality.md  compare.md  decision.md  defense.md  errors.md
+```

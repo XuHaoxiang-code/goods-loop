@@ -77,3 +77,10 @@ recommend:
 web:
   host: 127.0.0.1
   port: 8000
+  # 会话签名密钥：生产环境请通过环境变量 GOODS_LOOP_SESSION_SECRET 覆盖
+  session_secret: dev-only-please-change-this-secret
+  # 注册校验规则
+  auth:
+    username_min: 3
+    username_max: 20
+    password_min: 6

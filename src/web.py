@@ -1,36 +1,134 @@
-"""功能 20、21：FastAPI 两个页面，数据来自 report/rec.db 与 item_sim.csv。"""
+"""功能 20、21：FastAPI 两个页面，数据来自 report/rec.db 与 item_sim.csv。
+
+新增用户模块（注册 / 登录）：未登录时 /mine 与 /item 会被重定向到 /login。
+"""
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from auth import (
+    authenticate,
+    create_account,
+    current_user,
+    validate_credentials,
+)
+from auth import (
+    login as auth_login,
+)
+from auth import (
+    logout as auth_logout,
+)
 
 # 模板与静态资源放在项目根目录下（web.py 位于 src/，所以上溯一级）
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def create_app(cfg: dict) -> FastAPI:
-    """创建 FastAPI 应用，/mine 与 /item 两条路由，渲染 templates/ 下的页面。"""
+    """创建 FastAPI 应用：注册 / 登录 + 受登录保护的 /mine 与 /item。"""
     app = FastAPI(title="校园好物循环智能推荐系统")
     templates = Jinja2Templates(directory=str(ROOT / "templates"))
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 
+    # 会话签名密钥：优先环境变量，其次配置文件，最后兜底（仅开发用）
+    secret = (
+        os.environ.get("GOODS_LOOP_SESSION_SECRET")
+        or cfg.get("web", {}).get("session_secret")
+        or "dev-insecure-secret"
+    )
+    app.add_middleware(SessionMiddleware, secret_key=secret, same_site="lax")
+
     def connect() -> sqlite3.Connection:
         return sqlite3.connect(cfg["paths"]["db_path"])
 
+    def require_login(request: Request) -> RedirectResponse | None:
+        """未登录则返回跳转到 /login 的响应；已登录返回 None。"""
+        if current_user(request) is None:
+            return RedirectResponse(url="/login", status_code=303)
+        return None
+
     @app.get("/", include_in_schema=False)
     def index():
-        return RedirectResponse(url="/mine")
+        return RedirectResponse(url="/mine", status_code=303)
 
+    # ============ 用户模块：注册 / 登录 / 登出 ============
+    @app.get("/login")
+    def login_page(request: Request):
+        if current_user(request) is not None:
+            return RedirectResponse(url="/mine", status_code=303)
+        return templates.TemplateResponse(
+            request, "login.html", {"error": None, "username": "", "current_user": None}
+        )
+
+    @app.post("/login")
+    def login_submit(request: Request, username: str = Form(""), password: str = Form("")):
+        username = username.strip()
+        conn = connect()
+        try:
+            ok = authenticate(conn, username, password)
+        finally:
+            conn.close()
+        if not ok:
+            return templates.TemplateResponse(
+                request,
+                "login.html",
+                {"error": "用户名或密码错误", "username": username, "current_user": None},
+                status_code=401,
+            )
+        auth_login(request, username)
+        return RedirectResponse(url="/mine", status_code=303)
+
+    @app.get("/register")
+    def register_page(request: Request):
+        if current_user(request) is not None:
+            return RedirectResponse(url="/mine", status_code=303)
+        return templates.TemplateResponse(
+            request, "register.html", {"error": None, "username": "", "current_user": None}
+        )
+
+    @app.post("/register")
+    def register_submit(
+        request: Request, username: str = Form(""), password: str = Form("")
+    ):
+        error = validate_credentials(username, password, cfg)
+        if error is None:
+            conn = connect()
+            try:
+                error = create_account(conn, username, password)
+            finally:
+                conn.close()
+        if error is not None:
+            return templates.TemplateResponse(
+                request,
+                "register.html",
+                {"error": error, "username": username.strip(), "current_user": None},
+                status_code=400,
+            )
+        # 注册成功后自动登录
+        auth_login(request, username.strip())
+        return RedirectResponse(url="/mine", status_code=303)
+
+    @app.get("/logout")
+    def logout_submit(request: Request):
+        auth_logout(request)
+        return RedirectResponse(url="/login", status_code=303)
+
+    # ============ 受登录保护的业务页面 ============
     @app.get("/mine")
     def mine(request: Request, user_id: str | None = None):
         """功能 20：某用户的评分记录 + Top-N 推荐及理由。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
         conn = connect()
         try:
             if user_id is None:
@@ -63,12 +161,16 @@ def create_app(cfg: dict) -> FastAPI:
                 "all_users": all_users,
                 "history": history.to_dict("records"),
                 "recs": recs.to_dict("records"),
+                "current_user": current_user(request),
             },
         )
 
     @app.get("/item")
     def item(request: Request, item_id: str | None = None):
         """功能 21：物品信息、评分统计，以及相似度最高的若干件相似物品。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
         conn = connect()
         try:
             if item_id is None:
@@ -132,6 +234,7 @@ def create_app(cfg: dict) -> FastAPI:
                 "info": info_rec,
                 "stats": stats_rec,
                 "similar": similar,
+                "current_user": current_user(request),
             },
         )
 

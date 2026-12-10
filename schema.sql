@@ -1,5 +1,7 @@
 -- 功能 18：SQLite 建库脚本（由 src/db.py 读取执行）
 
+-- 注意：users/items/ratings/recommendations 四张表每次重建以保证数据干净；
+-- accounts（登录账号）不随重建删除，注册信息需要持久化。
 DROP TABLE IF EXISTS recommendations;
 DROP TABLE IF EXISTS ratings;
 DROP TABLE IF EXISTS items;
@@ -40,4 +42,13 @@ CREATE TABLE recommendations (
     method  TEXT,
     reason  TEXT,
     PRIMARY KEY (user_id, item_id)
+);
+
+-- 登录账号表（注册 / 登录用，不参与推荐计算）
+CREATE TABLE IF NOT EXISTS accounts (
+    account_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,        -- PBKDF2-HMAC-SHA256 哈希（十六进制）
+    salt          TEXT NOT NULL,        -- 每个账号独立的盐（十六进制）
+    created_at    TEXT NOT NULL
 );

@@ -155,7 +155,11 @@ def test_usercf_on_real_data(tmp_path):
 
     assert top["score"].gt(0).all()
     assert (top.groupby("user_id").size() <= cfg["recommend"]["top_n"]).all()
-    # 推荐结果不能是该用户已经评过分的物品
-    rated = pd.read_csv(cfg["paths"]["ratings_clean"])
-    rated_pairs = set(zip(rated["user_id"], rated["item_id"]))
-    assert not any(pair in rated_pairs for pair in zip(top["user_id"], top["item_id"]))
+    # 推荐结果不能是该用户在训练集中已评过分的物品。
+    # rating_matrix 由训练集构建，推荐器排除的正是 matrix 里的已评物品
+    # （recommend_by_usercf 用 matrix.loc[user].dropna().index 判定）；
+    # 测试集留出的那一条允许被命中——这正是评估召回率的目标，不能排除。
+    # 注意：不能用 mat.stack().index，新版 pandas 的 stack 不再丢弃 NaN。
+    mat = dfs["rating_matrix"]
+    train_pairs = {(u, i) for u in mat.index for i in mat.loc[u].dropna().index}
+    assert not any(pair in train_pairs for pair in zip(top["user_id"], top["item_id"]))

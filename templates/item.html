@@ -19,7 +19,6 @@
     <section id="item">
         <h2>{{ info.title }}</h2>
         <ul class="info-list">
-            <li>物品 ID：{{ info.item_id }}</li>
             <li>分类：{{ info.category }}</li>
             <li>原价：{{ info.price_orig }} 元</li>
             <li>发布时间：{{ info.published_at }}</li>
@@ -44,7 +43,7 @@
         {% endif %}
     </section>
     {% else %}
-    <p class="placeholder">未找到该物品（item_id={{ item_id }}）。</p>
+    <p class="placeholder">未找到该物品，看看其他推荐吧。</p>
     {% endif %}
 </main>
 </body>

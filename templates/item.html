@@ -8,22 +8,40 @@
 <body>
 <header class="site-header">
     <h1>物品详情</h1>
+    <a class="back" href="/mine">← 返回我的推荐</a>
 </header>
 <main>
-    <!-- 功能 21：物品信息、标签、平均分、评分人数 -->
+    {% if info %}
     <section id="item">
-        <h2>物品信息</h2>
-        <ul class="placeholder">
-            <li>标题 / 分类 / 原价 / 发布时间：TODO</li>
-            <li>标签：TODO</li>
-            <li>平均分 / 评分人数：TODO</li>
+        <h2>{{ info.title }}</h2>
+        <ul class="info-list">
+            <li>物品 ID：{{ info.item_id }}</li>
+            <li>分类：{{ info.category }}</li>
+            <li>原价：{{ info.price_orig }} 元</li>
+            <li>发布时间：{{ info.published_at }}</li>
+            <li>标签：{{ info.tags }}</li>
+            <li>评分人数：{{ stats.rating_count }} ｜ 平均分：{{ stats.avg_rating }}</li>
         </ul>
     </section>
-    <!-- 功能 21：和它相似的 6 件物品 -->
+
     <section id="similar-items">
-        <h2>相似物品</h2>
-        <p class="placeholder">TODO：展示相似度最高的 6 件物品</p>
+        <h2>相似物品（{{ similar|length }} 件）</h2>
+        {% if similar %}
+        <ul class="similar-list">
+            {% for s in similar %}
+            <li>
+                <a href="/item?item_id={{ s.similar_item_id }}">{{ s.title }}</a>
+                <span class="sim-score">相似度 {{ "%.3f"|format(s.similarity) }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="placeholder">暂无相似物品数据。</p>
+        {% endif %}
     </section>
+    {% else %}
+    <p class="placeholder">未找到该物品（item_id={{ item_id }}）。</p>
+    {% endif %}
 </main>
 </body>
 </html>

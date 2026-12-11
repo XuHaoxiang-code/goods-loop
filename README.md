@@ -126,7 +126,7 @@ goods-loop/
 │   └── clean/             # 清洗后与各阶段产物（.gitignore，运行时生成）
 ├── report/                # 质检报告 / 指标 / 对比 / 图表 / rec.db（部分运行时生成）
 ├── scratch/               # 一次性脚本（gen_raw_data.py，不进主线）
-└── tests/                 # pytest 测试（74 条，覆盖各模块与两个 Web 页面）
+└── tests/                 # pytest 测试（96 条，覆盖各模块、Web 页面与购物车下单）
 ```
 
 ## 复现步骤
@@ -163,7 +163,7 @@ uv run python src/main.py
 ## 测试
 
 ```bash
-uv run pytest            # 运行全部 74 条测试
+uv run pytest            # 运行全部 96 条测试
 uv run pytest tests/ -q  # 简洁输出
 ```
 

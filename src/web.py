@@ -37,6 +37,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # 下单页展示的常见支付方式（演示环境不接入真实支付）
 PAYMENT_METHODS = ["微信支付", "支付宝", "银行卡", "校园一卡通", "货到付款"]
 
+# 二手物品通常只有一件，购物车数量上限为 1（数量控件保留但不允许增加）
+CART_MAX_QUANTITY = 1
+
 # 商品卡片没有真实图片，用分类表情 + 渐变底色模拟商品图
 CATEGORY_EMOJI = {
     "图书": "📚",
@@ -67,6 +70,22 @@ def create_app(cfg: dict) -> FastAPI:
 
     def connect() -> sqlite3.Connection:
         return sqlite3.connect(cfg["paths"]["db_path"])
+
+    def ensure_cart_schema() -> None:
+        """兼容旧数据库：为购物车 / 订单明细表补上 quantity 列。"""
+        conn = connect()
+        try:
+            for table in ("cart_items", "order_items"):
+                columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+                if columns and "quantity" not in columns:
+                    conn.execute(
+                        f"ALTER TABLE {table} ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1"
+                    )
+            conn.commit()
+        finally:
+            conn.close()
+
+    ensure_cart_schema()
 
     def require_login(request: Request) -> RedirectResponse | None:
         """未登录则返回跳转到 /login 的响应；已登录返回 None。"""
@@ -279,6 +298,24 @@ def create_app(cfg: dict) -> FastAPI:
             conn.close()
         return RedirectResponse(url="/cart", status_code=303)
 
+    @app.post("/cart/quantity")
+    def cart_quantity(request: Request, item_id: str = Form(""), quantity: int = Form(1)):
+        """修改购物车数量：二手物品仅此一件，数量被限制在 1 ~ CART_MAX_QUANTITY。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        qty = max(1, min(int(quantity), CART_MAX_QUANTITY))
+        conn = connect()
+        try:
+            conn.execute(
+                "UPDATE cart_items SET quantity = ? WHERE username = ? AND item_id = ?",
+                (qty, current_user(request), item_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return RedirectResponse(url="/cart", status_code=303)
+
     @app.get("/cart")
     def cart_page(request: Request):
         """购物车页：列出物品、合计金额，并提供支付方式选择与下单入口。"""
@@ -289,7 +326,7 @@ def create_app(cfg: dict) -> FastAPI:
         conn = connect()
         try:
             items = pd.read_sql_query(
-                "SELECT c.item_id, i.title, i.category, i.price_orig, i.tags "
+                "SELECT c.item_id, c.quantity, i.title, i.category, i.price_orig, i.tags "
                 "FROM cart_items c JOIN items i ON c.item_id = i.item_id "
                 "WHERE c.username = ? ORDER BY c.created_at DESC, c.cart_id DESC",
                 conn,
@@ -299,7 +336,9 @@ def create_app(cfg: dict) -> FastAPI:
             conn.close()
 
         items = with_prices(items.to_dict("records"))
-        total = float(sum(item["price_current"] for item in items))
+        total = round(
+            float(sum(item["price_current"] * int(item["quantity"]) for item in items)), 2
+        )
         return templates.TemplateResponse(
             request,
             "cart.html",
@@ -325,7 +364,7 @@ def create_app(cfg: dict) -> FastAPI:
         conn = connect()
         try:
             items = pd.read_sql_query(
-                "SELECT c.item_id, i.title, i.price_orig FROM cart_items c "
+                "SELECT c.item_id, c.quantity, i.title, i.price_orig FROM cart_items c "
                 "JOIN items i ON c.item_id = i.item_id WHERE c.username = ?",
                 conn,
                 params=(username,),
@@ -333,8 +372,13 @@ def create_app(cfg: dict) -> FastAPI:
             if items.empty:
                 return RedirectResponse(url="/cart", status_code=303)
             cart_items = with_prices(items.to_dict("records"))
-            # 下单按折后现价结算
-            total = round(float(sum(item["price_current"] for item in cart_items)), 2)
+            # 下单按折后现价结算，金额 = 现价 × 数量
+            total = round(
+                float(
+                    sum(item["price_current"] * int(item["quantity"]) for item in cart_items)
+                ),
+                2,
+            )
             cur = conn.execute(
                 "INSERT INTO orders (username, total_amount, payment_method, status, created_at) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -348,9 +392,16 @@ def create_app(cfg: dict) -> FastAPI:
             )
             order_id = cur.lastrowid
             conn.executemany(
-                "INSERT INTO order_items (order_id, item_id, title, price) VALUES (?, ?, ?, ?)",
+                "INSERT INTO order_items (order_id, item_id, title, price, quantity) "
+                "VALUES (?, ?, ?, ?, ?)",
                 [
-                    (order_id, item["item_id"], item["title"], item["price_current"])
+                    (
+                        order_id,
+                        item["item_id"],
+                        item["title"],
+                        item["price_current"],
+                        int(item["quantity"]),
+                    )
                     for item in cart_items
                 ],
             )
@@ -371,7 +422,7 @@ def create_app(cfg: dict) -> FastAPI:
         try:
             orders = pd.read_sql_query(
                 "SELECT o.order_id, o.total_amount, o.payment_method, o.status, o.created_at, "
-                "COUNT(oi.item_id) AS item_count "
+                "COALESCE(SUM(oi.quantity), 0) AS item_count "
                 "FROM orders o LEFT JOIN order_items oi ON o.order_id = oi.order_id "
                 "WHERE o.username = ? GROUP BY o.order_id ORDER BY o.order_id DESC",
                 conn,
@@ -418,7 +469,7 @@ def create_app(cfg: dict) -> FastAPI:
                     status_code=404,
                 )
             items = pd.read_sql_query(
-                "SELECT oi.item_id, oi.title, oi.price FROM order_items oi "
+                "SELECT oi.item_id, oi.title, oi.price, oi.quantity FROM order_items oi "
                 "WHERE oi.order_id = ? ORDER BY oi.item_id",
                 conn,
                 params=(order_id,),

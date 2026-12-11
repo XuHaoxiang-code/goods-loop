@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>订单详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=8">
+    <link rel="stylesheet" href="/static/style.css?v=9">
 </head>
 <body>
 {% include "_header.html" %}
@@ -22,12 +22,14 @@
     <section class="tb-section">
         <div class="tb-section-head"><h2>物品明细（{{ items|length }} 件）</h2></div>
         <table class="data-table">
-            <thead><tr><th>物品</th><th>成交价（折后现价）</th></tr></thead>
+            <thead><tr><th>物品</th><th>单价（折后现价）</th><th>数量</th><th>小计</th></tr></thead>
             <tbody>
             {% for it in items %}
             <tr>
                 <td><a class="tb-row-link" href="/item?item_id={{ it.item_id }}">{{ it.title }}</a></td>
                 <td><span class="tb-price tb-price-sm"><span class="tb-yen">¥</span>{{ "%.2f"|format(it.price) }} 元</span></td>
+                <td>{{ it.quantity }}</td>
+                <td><span class="tb-price tb-price-sm"><span class="tb-yen">¥</span>{{ "%.2f"|format(it.price * it.quantity) }} 元</span></td>
             </tr>
             {% endfor %}
             </tbody>

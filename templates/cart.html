@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>购物车 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=8">
+    <link rel="stylesheet" href="/static/style.css?v=9">
 </head>
 <body>
 {% include "_header.html" %}
@@ -11,11 +11,11 @@
     <section class="tb-section">
         <div class="tb-section-head">
             <h2>购物车物品（{{ items|length }} 件）</h2>
-            <span class="tb-sub">已按折扣后现价结算</span>
+            <span class="tb-sub">二手物品通常只有一件，数量固定为 1</span>
         </div>
         {% if items %}
         <table class="data-table">
-            <thead><tr><th>物品</th><th>分类</th><th>现价（原价）</th><th>操作</th></tr></thead>
+            <thead><tr><th>物品</th><th>分类</th><th>现价（原价）</th><th>数量</th><th>操作</th></tr></thead>
             <tbody>
             {% for it in items %}
             <tr>
@@ -32,6 +32,13 @@
                     {% if it.discount_rate < 1 %}
                     <span class="discount-chip">{{ "%.1f"|format(it.discount_rate * 10) }} 折</span>
                     {% endif %}
+                </td>
+                <td>
+                    <div class="qty-box" title="二手物品仅剩 1 件">
+                        <button type="button" disabled>−</button>
+                        <span>{{ it.quantity }}</span>
+                        <button type="button" disabled>+</button>
+                    </div>
                 </td>
                 <td>
                     <form method="post" action="/cart/remove" class="inline-form">

@@ -53,11 +53,12 @@ CREATE TABLE IF NOT EXISTS accounts (
     created_at    TEXT NOT NULL
 );
 
--- 购物车表（按登录账号隔离，同一账号同一物品只保留一条）
+-- 购物车表（按登录账号隔离，同一账号同一物品只保留一条；二手物品数量恒为 1）
 CREATE TABLE IF NOT EXISTS cart_items (
     cart_id    INTEGER PRIMARY KEY AUTOINCREMENT,
     username   TEXT NOT NULL,
     item_id    TEXT NOT NULL,
+    quantity   INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     UNIQUE (username, item_id)
 );
@@ -72,11 +73,12 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at     TEXT NOT NULL
 );
 
--- 订单明细：下单时把购物车中的物品快照进来
+-- 订单明细：下单时把购物车中的物品快照进来（含数量）
 CREATE TABLE IF NOT EXISTS order_items (
     order_id INTEGER NOT NULL,
     item_id  TEXT NOT NULL,
     title    TEXT,
     price    REAL,
+    quantity INTEGER NOT NULL DEFAULT 1,
     FOREIGN KEY (order_id) REFERENCES orders (order_id)
 );

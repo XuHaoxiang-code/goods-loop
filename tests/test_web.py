@@ -21,6 +21,7 @@ def make_cfg(tmp_path: Path) -> dict:
             "db_path": str(tmp_path / "rec.db"),
             "schema": str(ROOT / "schema.sql"),
             "item_sim": str(tmp_path / "item_sim.csv"),
+            "item_price": str(tmp_path / "item_price.csv"),
         },
         "recommend": {"top_n": 10, "similar_items": 6},
     }
@@ -137,5 +138,50 @@ def test_search_no_result_and_login_gate(tmp_path):
 
     anonymous = TestClient(create_app(build_db(tmp_path)))
     assert anonymous.get("/search?q=数据结构", follow_redirects=False).status_code == 303
+
+
+def write_price_table(cfg: dict) -> None:
+    """写入定价表：I1 原价 20 → 现价 12.60（6.3 折），I2 原价 35 → 现价 28.00（8 折）。"""
+    pd.DataFrame(
+        {
+            "item_id": ["I1", "I2"],
+            "price_current": [12.6, 28.0],
+            "discount_rate": [0.63, 0.8],
+            "condition": ["九成新", "几乎全新"],
+            "used_months": [8, 2],
+            "bought_at": ["2025-06-01", "2026-08-01"],
+            "condition_factor": [0.9, 0.95],
+            "usage_factor": [0.92, 0.98],
+            "age_factor": [0.95, 1.0],
+        }
+    ).to_csv(cfg["paths"]["item_price"], index=False)
+
+
+def test_pages_show_discounted_price(tmp_path):
+    cfg = build_db(tmp_path)
+    write_price_table(cfg)
+    client = TestClient(create_app(cfg))
+    client.post("/register", data={"username": "alice", "password": "secret123"})
+
+    page = client.get("/item?item_id=I1").text
+    assert "12.60 元" in page        # 现价
+    assert "原价 20.00 元" in page    # 划线原价
+    assert "6.3 折" in page          # 折扣标签
+    assert "折扣依据" in page         # 三项系数的计算说明
+
+    search = client.get("/search?q=数据结构").text
+    assert "12.60 元" in search and "20.00" in search
+
+    # 购物车与下单均按折后现价结算
+    client.post("/cart/add", data={"item_id": "I1"})
+    client.post("/cart/add", data={"item_id": "I2"})
+    cart = client.get("/cart").text
+    assert "40.60" in cart           # 12.60 + 28.00
+    assert "55.00" not in cart       # 不再用原价合计
+
+    resp = client.post("/order/create", data={"payment_method": "支付宝"}, follow_redirects=False)
+    detail = client.get(resp.headers["location"]).text
+    assert "40.60" in detail
+    assert "12.60 元" in detail
 
 

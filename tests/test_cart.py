@@ -121,7 +121,7 @@ def test_cart_total_amount_and_remove(cfg):
     page = client.get("/cart")
     assert "合计金额" in page.text
     assert "70.50" in page.text  # 20.00 + 35.00 + 15.50
-    assert "（共 3 件）" in page.text
+    assert "共 3 件" in page.text
 
     client.post("/cart/remove", data={"item_id": "I2"})
     page = client.get("/cart")

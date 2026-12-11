@@ -40,6 +40,8 @@ def test_load_raw_returns_three_tables(monkeypatch):
         "price_orig",
         "tags",
         "published_at",
+        "bought_at",
+        "used_months",
     ]
     assert list(dfs["ratings"].columns) == [
         "rating_id",

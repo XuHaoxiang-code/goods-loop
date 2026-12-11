@@ -47,7 +47,7 @@ def test_pipeline_runs_from_raw_and_web_works(tmp_path):
         "users_clean", "items_clean", "ratings_clean", "train", "test",
         "user_profile", "item_tags", "item_profile", "rating_matrix",
         "user_sim", "item_sim", "content_topn", "cf_topn", "recommendations",
-        "db_path", "quality_md", "metrics_csv", "compare_md",
+        "item_price", "db_path", "quality_md", "metrics_csv", "compare_md",
     ]
     for name in expected_files:
         assert Path(cfg["paths"][name]).exists(), f"缺少产物：{name}"

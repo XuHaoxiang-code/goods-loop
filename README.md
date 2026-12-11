@@ -32,7 +32,7 @@ uv run ruff format src/   # 代码格式化
 | 文件 | 列 |
 | --- | --- |
 | `users.csv` | `user_id, name, college, dorm_building, grade` |
-| `items.csv` | `item_id, title, category, price_orig, tags, published_at` |
+| `items.csv` | `item_id, title, category, price_orig, tags, published_at, bought_at, used_months` |
 | `ratings.csv` | `rating_id, user_id, item_id, rating, behavior, created_at` |
 
 当前规模（实际统计，见 `report/quality.md`）：
@@ -46,6 +46,7 @@ uv run ruff format src/   # 代码格式化
 说明：
 - 原始数据已刻意注入缺失、重复、越界、写法不一致、孤儿引用等脏数据，用于验证质检与清洗模块。
 - `items.csv` 使用**真实校园二手物品名称**（教材、数码、服饰、运动、生活、美妆、文具、电器 8 个品类），价格按品类合理定价并在典型二手价附近浮动；`title + tags` 共同充当物品描述，`item_id` 仅作内部主键与路由参数，页面不向用户展示。
+- `bought_at`（购买时间）与 `used_months`（已使用月数）由 `item_id` 确定性生成，`bought_at` 恒早于 `published_at`，用于折扣定价。
 - 重新生成模拟数据：`uv run python scratch/gen_raw_data.py`；换成真实数据后直接重跑 `src/main.py` 即可。
 
 ## 功能与算法流程
@@ -57,6 +58,7 @@ uv run ruff format src/   # 代码格式化
 | 1 | 原始数据导入 | `src/load.py` | 三张表 + 概览打印 |
 | 2 | 数据质量检查 | `src/quality.py` | `report/quality.md` |
 | 3 | 清洗与落盘 | `src/clean.py` | `data/clean/*_clean.csv` |
+| 3.5 | 折扣定价（成色 / 使用时长 / 购买时间） | `src/pricing.py` | `data/clean/item_price.csv` |
 | 4 | 训练/测试划分 | `src/metrics.py` | `data/clean/train.csv`、`test.csv` |
 | 5 | 用户画像、物品标签拆分与画像 | `src/profile.py` | `user_profile.csv`、`item_tags.csv`、`item_profile.csv` |
 | 6 | 评分矩阵与填充率 | `src/matrix.py` | `data/clean/rating_matrix.csv` |
@@ -89,6 +91,17 @@ uv run ruff format src/   # 代码格式化
 - 下单成功后清空购物车，跳转到 `/orders/{id}` 查看订单详情；`/orders` 查看当前账号的全部订单。
 - 路由：`POST /cart/add`、`POST /cart/remove`、`GET /cart`、`POST /order/create`、`GET /orders`、`GET /orders/{order_id}`。
 
+## 折扣定价（现价展示）
+
+页面**主要显示折后现价**，原价以划线形式保留，并给出折扣标签（如「7.7 折」）与计算依据。
+
+- 折扣率 = **成色系数 × 使用时长系数 × 购买时间系数**，再夹在 `pricing.min_discount` ~ `pricing.max_discount` 之间；现价 = 原价 × 折扣率（保底 `pricing.min_price` 元）。
+- 成色：从 `title + tags` 识别「未拆封 / 几乎全新 / 九成新 / 八成新 / 七成新」，未命中记「未知」，系数见 `config.yaml` 的 `pricing.condition_factors`。
+- 使用时长：按 `used_months` 分档（0/3/6/12/24 个月以上）递减系数。
+- 购买时间：按 `bought_at` 到 `pricing.reference_date` 的月数分档递减系数。
+- 产物 `data/clean/item_price.csv`：物品、原价、成色、已使用月数、购买时间、三项系数、折扣率、现价。
+- Web 展示：搜索卡片与物品详情显示现价 / 划线原价 / 折扣；**购物车合计与下单金额均按现价结算**，订单明细记录成交价。
+
 ## 评估结果
 
 在测试集（300 个有高分记录的用户）上的双路对比（见 `report/compare.md`、`report/metrics.csv`）：
@@ -116,17 +129,18 @@ goods-loop/
 │   ├── load.py quality.py clean.py metrics.py
 │   ├── profile.py matrix.py similarity.py
 │   ├── content.py usercf.py merge.py
+│   ├── pricing.py         # 折扣定价：成色 / 使用时长 / 购买时间 → 折扣率与现价
 │   ├── charts.py db.py
 │   ├── web.py             # FastAPI 应用 + 路由 + 登录门禁
 │   └── auth.py            # 注册 / 登录 / 密码哈希 / 会话
-├── templates/             # Jinja2 模板（mine / item / login / register，玻璃拟态风格）
+├── templates/             # Jinja2 模板（mine / item / search / cart / orders / login / register）
 ├── static/                # style.css
 ├── data/
 │   ├── raw/               # 原始 CSV（模拟数据，可由 scratch/gen_raw_data.py 重生成）
 │   └── clean/             # 清洗后与各阶段产物（.gitignore，运行时生成）
 ├── report/                # 质检报告 / 指标 / 对比 / 图表 / rec.db（部分运行时生成）
 ├── scratch/               # 一次性脚本（gen_raw_data.py，不进主线）
-└── tests/                 # pytest 测试（96 条，覆盖各模块、Web 页面与购物车下单）
+└── tests/                 # pytest 测试（105 条，覆盖各模块、Web 页面、购物车下单与折扣定价）
 ```
 
 ## 复现步骤
@@ -163,7 +177,7 @@ uv run python src/main.py
 ## 测试
 
 ```bash
-uv run pytest            # 运行全部 96 条测试
+uv run pytest            # 运行全部 105 条测试
 uv run pytest tests/ -q  # 简洁输出
 ```
 

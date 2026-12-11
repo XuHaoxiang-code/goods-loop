@@ -29,6 +29,7 @@ from auth import (
 from auth import (
     logout as auth_logout,
 )
+from pricing import load_prices
 
 # 模板与静态资源放在项目根目录下（web.py 位于 src/，所以上溯一级）
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,44 @@ def create_app(cfg: dict) -> FastAPI:
             "SELECT COUNT(*) FROM cart_items WHERE username = ?", (username,)
         ).fetchone()
         return row[0] if row else 0
+
+    # 启动时加载折扣定价表：item_id → 现价 / 折扣率 / 成色等
+    price_rows = load_prices(cfg)
+    price_lookup = {
+        str(row.item_id): {
+            "price_current": float(row.price_current),
+            "discount_rate": float(row.discount_rate),
+            "condition": str(row.condition),
+            "used_months": int(row.used_months),
+            "bought_at": str(row.bought_at),
+            "condition_factor": float(row.condition_factor),
+            "usage_factor": float(row.usage_factor),
+            "age_factor": float(row.age_factor),
+        }
+        for row in price_rows.itertuples(index=False)
+    } if not price_rows.empty else {}
+
+    def price_fields(item_id: str, price_orig: float) -> dict:
+        """物品的现价信息；定价表缺失该物品时退回原价、折扣率 1.0。"""
+        info = price_lookup.get(str(item_id))
+        if info is None:
+            return {
+                "price_current": float(price_orig or 0.0),
+                "discount_rate": 1.0,
+                "condition": "未知",
+                "used_months": 0,
+                "bought_at": "-",
+                "condition_factor": 1.0,
+                "usage_factor": 1.0,
+                "age_factor": 1.0,
+            }
+        return info
+
+    def with_prices(records: list[dict]) -> list[dict]:
+        """给物品记录补上现价相关字段（原价保留为 price_orig）。"""
+        for rec in records:
+            rec.update(price_fields(rec["item_id"], rec["price_orig"]))
+        return records
 
     @app.get("/", include_in_schema=False)
     def index():
@@ -179,7 +218,7 @@ def create_app(cfg: dict) -> FastAPI:
                 "q": q,
                 "category": category,
                 "categories": categories,
-                "results": results.to_dict("records"),
+                "results": with_prices(results.to_dict("records")),
                 "cart_count": count,
                 "current_user": current_user(request),
             },
@@ -246,12 +285,13 @@ def create_app(cfg: dict) -> FastAPI:
         finally:
             conn.close()
 
-        total = float(items["price_orig"].sum()) if not items.empty else 0.0
+        items = with_prices(items.to_dict("records"))
+        total = float(sum(item["price_current"] for item in items))
         return templates.TemplateResponse(
             request,
             "cart.html",
             {
-                "items": items.to_dict("records"),
+                "items": items,
                 "total": total,
                 "payment_methods": PAYMENT_METHODS,
                 "cart_count": len(items),
@@ -279,7 +319,9 @@ def create_app(cfg: dict) -> FastAPI:
             )
             if items.empty:
                 return RedirectResponse(url="/cart", status_code=303)
-            total = round(float(items["price_orig"].sum()), 2)
+            cart_items = with_prices(items.to_dict("records"))
+            # 下单按折后现价结算
+            total = round(float(sum(item["price_current"] for item in cart_items)), 2)
             cur = conn.execute(
                 "INSERT INTO orders (username, total_amount, payment_method, status, created_at) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -295,8 +337,8 @@ def create_app(cfg: dict) -> FastAPI:
             conn.executemany(
                 "INSERT INTO order_items (order_id, item_id, title, price) VALUES (?, ?, ?, ?)",
                 [
-                    (order_id, row.item_id, row.title, float(row.price_orig))
-                    for row in items.itertuples(index=False)
+                    (order_id, item["item_id"], item["title"], item["price_current"])
+                    for item in cart_items
                 ],
             )
             conn.execute("DELETE FROM cart_items WHERE username = ?", (username,))
@@ -503,6 +545,7 @@ def create_app(cfg: dict) -> FastAPI:
                 "info": info_rec,
                 "stats": stats_rec,
                 "similar": similar,
+                "price": price_fields(item_id, info_rec["price_orig"]) if info_rec else None,
                 "cart_count": count,
                 "current_user": current_user(request),
             },

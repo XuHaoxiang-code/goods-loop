@@ -467,6 +467,43 @@ a:hover { text-decoration: underline; }
     font-weight: 600;
 }
 
+/* ============ 折扣定价展示 ============ */
+.price-now {
+    font-size: 17px;
+    font-weight: 700;
+    color: #e0562d;
+    letter-spacing: 0.2px;
+}
+
+.price-orig {
+    font-size: 12.5px;
+    color: var(--muted);
+    text-decoration: line-through;
+    margin: 0 6px;
+}
+
+.discount-chip {
+    display: inline-block;
+    font-size: 12px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(224, 86, 45, 0.14);
+    color: #c2410c;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.price-basis {
+    font-size: 12.5px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px dashed var(--glass-border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin: 12px 0 0;
+    line-height: 1.7;
+}
+
 /* ============ 响应式 ============ */
 @media (max-width: 600px) {
     main { padding: 18px 14px 48px; }

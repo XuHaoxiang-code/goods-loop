@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>物品详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <header class="site-header">
@@ -25,11 +25,23 @@
         <h2>{{ info.title }}</h2>
         <ul class="info-list">
             <li>分类：{{ info.category }}</li>
-            <li>原价：{{ info.price_orig }} 元</li>
+            <li>
+                现价：<span class="price-now">{{ "%.2f"|format(price.price_current) }} 元</span>
+                <span class="price-orig">原价 {{ "%.2f"|format(info.price_orig) }} 元</span>
+                {% if price.discount_rate < 1 %}
+                <span class="discount-chip">{{ "%.1f"|format(price.discount_rate * 10) }} 折</span>
+                {% endif %}
+            </li>
             <li>发布时间：{{ info.published_at }}</li>
             <li>标签：{{ info.tags }}</li>
             <li>评分人数：{{ stats.rating_count }} ｜ 平均分：{{ stats.avg_rating }}</li>
         </ul>
+        <p class="price-basis">
+            折扣依据：成色「{{ price.condition }}」系数 {{ "%.2f"|format(price.condition_factor) }}
+            × 已使用 {{ price.used_months }} 个月系数 {{ "%.2f"|format(price.usage_factor) }}
+            × 购买时间 {{ price.bought_at }} 系数 {{ "%.2f"|format(price.age_factor) }}
+            ＝ 折扣率 {{ "%.2f"|format(price.discount_rate) }}
+        </p>
         <form method="post" action="/cart/add" class="cart-action">
             <input type="hidden" name="item_id" value="{{ info.item_id }}">
             <button type="submit" class="btn-primary">加入购物车</button>

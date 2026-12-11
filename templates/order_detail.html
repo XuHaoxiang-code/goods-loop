@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>订单详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <header class="site-header">
@@ -34,7 +34,7 @@
     <section id="order-items">
         <h2>物品明细（{{ items|length }} 件）</h2>
         <table class="data-table">
-            <thead><tr><th>物品</th><th>价格</th></tr></thead>
+            <thead><tr><th>物品</th><th>成交价（折后现价）</th></tr></thead>
             <tbody>
             {% for it in items %}
             <tr>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>购物车 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <header class="site-header">
@@ -24,13 +24,19 @@
         <h2>购物车物品（{{ items|length }} 件）</h2>
         {% if items %}
         <table class="data-table">
-            <thead><tr><th>物品</th><th>分类</th><th>价格</th><th>操作</th></tr></thead>
+            <thead><tr><th>物品</th><th>分类</th><th>现价（原价）</th><th>操作</th></tr></thead>
             <tbody>
             {% for it in items %}
             <tr>
                 <td><a href="/item?item_id={{ it.item_id }}">{{ it.title }}</a></td>
                 <td>{{ it.category }}</td>
-                <td>{{ it.price_orig }} 元</td>
+                <td>
+                    <span class="price-now">{{ "%.2f"|format(it.price_current) }} 元</span>
+                    <span class="price-orig">{{ "%.2f"|format(it.price_orig) }} 元</span>
+                    {% if it.discount_rate < 1 %}
+                    <span class="discount-chip">{{ "%.1f"|format(it.discount_rate * 10) }} 折</span>
+                    {% endif %}
+                </td>
                 <td>
                     <form method="post" action="/cart/remove" class="inline-form">
                         <input type="hidden" name="item_id" value="{{ it.item_id }}">
@@ -48,7 +54,7 @@
 
     <section id="checkout">
         <h2>结算信息</h2>
-        <p class="total-line">合计金额：<strong>{{ "%.2f"|format(total) }} 元</strong>（共 {{ items|length }} 件）</p>
+        <p class="total-line">合计金额：<strong>{{ "%.2f"|format(total) }} 元</strong>（共 {{ items|length }} 件，已按折扣后现价结算）</p>
         {% if items %}
         <form method="post" action="/order/create" class="checkout-form">
             <div class="pay-options">

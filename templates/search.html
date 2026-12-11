@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>搜索物品 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <header class="site-header">
@@ -36,7 +36,11 @@
                 <a class="item-title" href="/item?item_id={{ it.item_id }}">{{ it.title }}</a>
                 <div class="item-meta">
                     <span class="category-chip">{{ it.category }}</span>
-                    <span>原价 {{ it.price_orig }} 元</span>
+                    <span class="price-now">{{ "%.2f"|format(it.price_current) }} 元</span>
+                    <span class="price-orig">{{ "%.2f"|format(it.price_orig) }} 元</span>
+                    {% if it.discount_rate < 1 %}
+                    <span class="discount-chip">{{ "%.1f"|format(it.discount_rate * 10) }} 折</span>
+                    {% endif %}
                 </div>
                 <div class="item-tags">标签：{{ it.tags }}</div>
                 <div class="item-meta">

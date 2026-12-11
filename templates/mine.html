@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>我的推荐 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=4">
+    <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <header class="site-header">
@@ -24,6 +24,8 @@
         <button type="submit">搜索</button>
     </form>
     <div class="auth-bar">
+        <a class="item-link" href="/orders">我的订单</a>
+        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
         <span class="auth-user">账号：{{ current_user }}</span>
         <a class="item-link" href="/logout">退出登录</a>
     </div>

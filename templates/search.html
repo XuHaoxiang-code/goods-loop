@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>搜索物品 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=4">
+    <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <header class="site-header">
@@ -19,7 +19,9 @@
         <button type="submit">搜索</button>
     </form>
     <div class="auth-bar">
-        <a class="item-link" href="/mine">← 返回我的推荐</a>
+        <a class="item-link" href="/mine">我的推荐</a>
+        <a class="item-link" href="/orders">我的订单</a>
+        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
         <span class="auth-user">账号：{{ current_user }}</span>
         <a class="item-link" href="/logout">退出登录</a>
     </div>
@@ -41,6 +43,10 @@
                     评分人数 {{ it.rating_count }} ｜ 平均分
                     {% if it.avg_rating is not none %}{{ it.avg_rating }}{% else %}暂无{% endif %}
                 </div>
+                <form method="post" action="/cart/add" class="inline-form">
+                    <input type="hidden" name="item_id" value="{{ it.item_id }}">
+                    <button type="submit" class="btn-ghost">加入购物车</button>
+                </form>
             </li>
             {% endfor %}
         </ul>

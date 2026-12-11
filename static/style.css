@@ -366,6 +366,107 @@ a:hover { text-decoration: underline; }
     margin-right: 6px;
 }
 
+/* ============ 购物车 / 下单 ============ */
+.header-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.header-links .active {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    border-color: transparent;
+}
+.header-links .active:hover { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+
+.inline-form { margin: 0; display: inline; }
+
+.btn-primary {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 9px 20px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(91, 124, 250, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(91, 124, 250, 0.45); }
+
+.btn-ghost {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.btn-ghost:hover { background: #fff; transform: translateY(-1px); }
+
+.cart-action {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+.total-line { font-size: 15px; margin: 0 0 16px; }
+.total-line strong { font-size: 20px; color: var(--accent); }
+
+.pay-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.pay-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.6);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.pay-option:hover { background: #fff; transform: translateY(-1px); }
+.pay-option:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 4px 14px rgba(91, 124, 250, 0.25);
+}
+.pay-option input { accent-color: var(--accent); }
+
+.notice {
+    font-size: 13px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px dashed var(--glass-border);
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+.status-chip {
+    display: inline-block;
+    font-size: 12.5px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #b45309;
+    font-weight: 600;
+}
+
 /* ============ 响应式 ============ */
 @media (max-width: 600px) {
     main { padding: 18px 14px 48px; }

@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <title>物品详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=4">
+    <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <header class="site-header">
     <h1>物品详情</h1>
-    <a class="back" href="/mine">← 返回我的推荐</a>
-    <form method="get" action="/search" class="search-form">
-        <input type="search" name="q" placeholder="搜索物品 / 分类">
-        <button type="submit">搜索</button>
-    </form>
+    <div class="header-links">
+        <a class="item-link" href="/mine">我的推荐</a>
+        <a class="item-link" href="/search">搜索物品</a>
+        <a class="item-link" href="/orders">我的订单</a>
+        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
+    </div>
     <div class="auth-bar">
         <span class="auth-user">账号：{{ current_user }}</span>
         <a class="item-link" href="/logout">退出登录</a>
@@ -29,6 +30,11 @@
             <li>标签：{{ info.tags }}</li>
             <li>评分人数：{{ stats.rating_count }} ｜ 平均分：{{ stats.avg_rating }}</li>
         </ul>
+        <form method="post" action="/cart/add" class="cart-action">
+            <input type="hidden" name="item_id" value="{{ info.item_id }}">
+            <button type="submit" class="btn-primary">加入购物车</button>
+            <a class="item-link" href="/cart">去购物车结算 →</a>
+        </form>
     </section>
 
     <section id="similar-items">

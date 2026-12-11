@@ -116,13 +116,13 @@ uv run ruff format src/   # 代码格式化
 
 | 方法 | Precision@10 | Recall@10 | Coverage | 命中数 | 评估用户数 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 内容推荐 content | 0.0023 | 0.0233 | 0.6981 | 7 | 300 |
+| 内容推荐 content | 0.0023 | 0.0233 | 0.6962 | 7 | 300 |
 | 协同过滤 usercf | 0.0020 | 0.0200 | 0.9019 | 6 | 300 |
 
 结论：准确率与召回率上内容推荐略优；覆盖率上协同过滤更高，对长尾物品更友好。最终两路合并并对冷启动用户走热门兜底。
 
 - 评分矩阵：300 用户 × 500 物品，填充率 5.80%（稀疏度 94.20%）。
-- 合并推荐：310 个用户，共 3100 条（`data/clean/recommendations.csv`）。
+- 合并推荐：310 个用户，共 9300 条（每人 30 条，`data/clean/recommendations.csv`）。
 - 图表：`report/figures/`（评分分布、品类 Top、矩阵热力图、双路对比）。
 - 数据库：`report/rec.db`（`users` / `items` / `ratings` / `recommendations` / `accounts` / `cart_items` / `orders` / `order_items`）。
 

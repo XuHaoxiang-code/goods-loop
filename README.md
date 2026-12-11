@@ -1,6 +1,6 @@
 # 校园好物循环智能推荐系统（goods-loop）
 
-一个面向校园二手物品流转场景的推荐实验项目：从带脏数据的原始 CSV 出发，完成**数据质检 → 清洗 → 训练/测试切分 → 用户/物品画像 → 评分矩阵 → 相似度计算 → 内容推荐 + 协同过滤 + 冷启动兜底 → 双路合并 → 指标评估 → 可视化 → 入库 → Web 展示**的全链路，并提供**用户注册 / 登录**门禁，只有登录用户才能查看推荐与物品详情。
+一个面向校园二手物品流转场景的推荐实验项目：从带脏数据的原始 CSV 出发，完成**数据质检 → 清洗 → 折扣定价 → 训练/测试切分 → 用户/物品画像 → 评分矩阵 → 相似度计算 → 内容推荐 + 协同过滤 + 冷启动兜底 → 双路合并 → 指标评估 → 可视化 → 入库 → Web 展示**的全链路；Web 端提供**注册 / 登录门禁、我的推荐、物品搜索、折扣现价、购物车与下单（演示支付方式）**，只有登录用户才能访问推荐与交易相关页面。
 
 > 课程作业个人信息（请替换为本人实际信息）：
 > - 姓名：TODO
@@ -15,7 +15,7 @@
 | 包管理 | [uv](https://docs.astral.sh/uv/)，不使用 pip |
 | 运行依赖 | `pandas` / `numpy` / `matplotlib` / `pyyaml` / `jinja2` / `fastapi` / `uvicorn` / `python-multipart` / `itsdangerous`（见 `pyproject.toml`） |
 | 开发依赖 | `pytest` / `ruff` / `httpx`（`--group dev`） |
-| 配置 | 列名、路径、`TOP_N`、`NEIGHBOR_K`、Web 端口、会话密钥、注册校验规则全部在 `config.yaml`，代码中不硬编码 |
+| 配置 | 列名、路径、`TOP_N`、`NEIGHBOR_K`、折扣定价参数、Web 端口、会话密钥、注册校验规则全部在 `config.yaml`，代码中不硬编码 |
 
 ```bash
 uv sync --group dev       # 装齐依赖（含开发依赖）
@@ -71,7 +71,8 @@ uv run ruff format src/   # 代码格式化
 | 13 | 指标评估与双路对比结论 | `src/metrics.py` | `report/metrics.csv`、`report/compare.md` |
 | 14 | 统计图表 | `src/charts.py` | `report/figures/*.png` |
 | 15 | 建库入库 | `src/db.py` + `schema.sql` | `report/rec.db` |
-| 16 | Web 展示（需登录） | `src/web.py` + `templates/` | `/login`、`/register`、`/mine`、`/item`、`/search` |
+| 16 | Web 展示（需登录） | `src/web.py` + `templates/` | `/login`、`/register`、`/mine`、`/item` |
+| — | 物品搜索（名称 / 标签 / 分类） | `src/web.py` + `templates/search.html` | `/search` |
 | — | 购物车与下单（演示支付方式） | `src/web.py` + `schema.sql` | `cart_items`、`orders`、`order_items` 表 |
 | — | 用户注册 / 登录 / 会话 | `src/auth.py` | `accounts` 表（`schema.sql`） |
 | — | 一键入口 | `src/main.py` | 一条命令从 CSV 到网页 |
@@ -80,8 +81,13 @@ uv run ruff format src/   # 代码格式化
 
 - `src/auth.py` 提供密码哈希、账号读写、输入校验与会话读写；密码用 **PBKDF2-HMAC-SHA256 + 每账号独立盐**哈希存储，绝不存明文。
 - 账号表 `accounts` 与推荐数据集的 `users` 表**相互独立**：账号只是「登录门禁」，登录后仍从页面下拉框选择 `U0001~Uxxxx` 查看对应数据集用户的推荐。
-- `src/web.py` 接入 `SessionMiddleware`（签名 cookie），`/mine` 与 `/item` 均需登录，未登录访问会 303 跳转到 `/login`；注册成功后自动登录。
-- 路由：`GET /`（→ `/mine`）、`GET/POST /login`、`GET/POST /register`、`GET /logout`、`GET /mine`、`GET /item`、`GET /search`。
+- `src/web.py` 接入 `SessionMiddleware`（签名 cookie），`/mine`、`/item`、`/search`、`/cart`、`/orders` 均需登录，未登录访问会 303 跳转到 `/login`；注册成功后自动登录。
+- 路由：`GET /`（→ `/mine`）、`GET/POST /login`、`GET/POST /register`、`GET /logout`；受保护页面 `GET /mine`、`GET /item`、`GET /search`、`GET /cart`、`GET /orders`、`GET /orders/{order_id}`，接口见下文搜索与购物车小节。
+
+## 物品搜索
+
+- `/search` 的关键词同时匹配**物品名称、标签、分类**，并可按分类下拉精确筛选；结果卡片展示现价、划线原价、折扣标签、标签与评分统计。
+- 推荐页、详情页顶部均内置搜索入口；搜索结果卡片可直接「加入购物车」。
 
 ## 购物车与下单（演示）
 
@@ -100,6 +106,7 @@ uv run ruff format src/   # 代码格式化
 - 使用时长：按 `used_months` 分档（0/3/6/12/24 个月以上）递减系数。
 - 购买时间：按 `bought_at` 到 `pricing.reference_date` 的月数分档递减系数。
 - 产物 `data/clean/item_price.csv`：物品、原价、成色、已使用月数、购买时间、三项系数、折扣率、现价。
+- 实测：520 件物品平均折扣 **77.32%**（约 7.7 折），现价区间 0.50 ~ 3745.27 元。
 - Web 展示：搜索卡片与物品详情显示现价 / 划线原价 / 折扣；**购物车合计与下单金额均按现价结算**，订单明细记录成交价。
 
 ## 评估结果
@@ -116,14 +123,14 @@ uv run ruff format src/   # 代码格式化
 - 评分矩阵：300 用户 × 500 物品，填充率 5.80%（稀疏度 94.20%）。
 - 合并推荐：310 个用户，共 3100 条（`data/clean/recommendations.csv`）。
 - 图表：`report/figures/`（评分分布、品类 Top、矩阵热力图、双路对比）。
-- 数据库：`report/rec.db`（`users` / `items` / `ratings` / `recommendations` / `accounts`）。
+- 数据库：`report/rec.db`（`users` / `items` / `ratings` / `recommendations` / `accounts` / `cart_items` / `orders` / `order_items`）。
 
 ## 项目结构
 
 ```
 goods-loop/
-├── config.yaml            # 全部配置：路径 / 列名 / 推荐参数 / Web / 会话 / 注册校验
-├── schema.sql             # 数据库建表脚本（含 accounts 账号表）
+├── config.yaml            # 全部配置：路径 / 列名 / 推荐参数 / 折扣定价 / Web / 会话 / 注册校验
+├── schema.sql             # 数据库建表脚本（推荐数据 + accounts + 购物车 / 订单表）
 ├── src/                   # 实验代码（平铺模块，不作为可安装包）
 │   ├── main.py            # 一键入口（含 --no-server 选项）
 │   ├── load.py quality.py clean.py metrics.py
@@ -133,7 +140,7 @@ goods-loop/
 │   ├── charts.py db.py
 │   ├── web.py             # FastAPI 应用 + 路由 + 登录门禁
 │   └── auth.py            # 注册 / 登录 / 密码哈希 / 会话
-├── templates/             # Jinja2 模板（mine / item / search / cart / orders / login / register）
+├── templates/             # Jinja2 模板（mine / item / search / cart / orders / order_detail / login / register）
 ├── static/                # style.css
 ├── data/
 │   ├── raw/               # 原始 CSV（模拟数据，可由 scratch/gen_raw_data.py 重生成）
@@ -152,7 +159,7 @@ uv sync --group dev
 # 2. 确认 data/raw/ 下已有 users.csv、items.csv、ratings.csv
 #    （仓库已自带模拟数据；如需重生成：uv run python scratch/gen_raw_data.py）
 
-# 3. 一键跑通：质检 → 清洗 → 切分 → 画像 → 矩阵 → 相似度
+# 3. 一键跑通：质检 → 清洗 → 折扣定价 → 切分 → 画像 → 矩阵 → 相似度
 #    → 双路推荐 + 兜底 → 合并 → 指标 → 图表 → 入库 → 起 Web 服务
 uv run python src/main.py
 #    只跑离线流程不启动服务（用于测试 / CI）：
@@ -181,4 +188,4 @@ uv run pytest            # 运行全部 105 条测试
 uv run pytest tests/ -q  # 简洁输出
 ```
 
-测试覆盖：数据加载、质检、清洗、切分、画像、矩阵、相似度、内容推荐、协同过滤、合并、指标、图表、入库、用户模块，以及 `/mine`、`/item` 两个页面的渲染与登录门禁。
+测试覆盖：数据加载、质检、清洗、折扣定价、切分、画像、矩阵、相似度、内容推荐、协同过滤、合并、指标、图表、入库、用户模块，以及搜索、物品详情、购物车、下单、订单等页面的渲染、现价结算与登录门禁。

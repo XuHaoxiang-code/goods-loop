@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -259,7 +259,10 @@ def create_app(cfg: dict) -> FastAPI:
     # ============ 购物车 ============
     @app.post("/cart/add")
     def cart_add(request: Request, item_id: str = Form("")):
-        """把物品加入当前账号的购物车（重复加入不会产生多条）。"""
+        """把物品加入当前账号的购物车（重复加入不会产生多条）。
+
+        前端 fetch 提交时返回最新角标数量，避免重复点击导致角标虚增。
+        """
         redirect = require_login(request)
         if redirect is not None:
             return redirect
@@ -276,8 +279,12 @@ def create_app(cfg: dict) -> FastAPI:
                     (username, item_id, datetime.now().isoformat(timespec="seconds")),
                 )
                 conn.commit()
+            count = cart_count(conn, username)
         finally:
             conn.close()
+
+        if request.headers.get("x-requested-with") == "fetch":
+            return JSONResponse({"ok": True, "count": count})
         return RedirectResponse(url="/cart", status_code=303)
 
     @app.post("/cart/remove")

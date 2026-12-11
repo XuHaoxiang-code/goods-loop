@@ -1,16 +1,14 @@
-// 商品卡片「加入购物车」：原页面提交，不跳转，成功后就地提示并更新角标
+// 商品卡片「加入购物车」：原页面提交，不跳转，成功后就地提示并同步顶部角标
 (function () {
     function cartLink() {
         return Array.from(document.querySelectorAll(".tb-links a"))
             .find(function (a) { return a.getAttribute("href") === "/cart"; });
     }
 
-    function bumpCartBadge() {
+    function setCartBadge(count) {
         var link = cartLink();
         if (!link) return;
-        var matched = link.textContent.match(/（(\d+)）/);
-        var next = matched ? parseInt(matched[1], 10) + 1 : 1;
-        link.textContent = "购物车（" + next + "）";
+        link.textContent = count > 0 ? "购物车（" + count + "）" : "购物车";
     }
 
     function showToast(message) {
@@ -39,11 +37,16 @@
         fetch(form.action, {
             method: "POST",
             body: new FormData(form),
-            credentials: "same-origin"
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" }
         })
             .then(function (resp) {
                 if (!resp.ok) throw new Error("add failed");
-                bumpCartBadge();
+                return resp.json();
+            })
+            .then(function (data) {
+                // 服务端返回购物车去重后的真实件数：重复加入时角标保持不变
+                setCartBadge(data.count);
                 showToast("已加入购物车");
             })
             .catch(function () {

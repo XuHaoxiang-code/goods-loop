@@ -316,3 +316,22 @@ def test_order_items_snapshot_quantity(cfg):
     detail = client.get(resp.headers["location"]).text
     assert "数量" in detail
     assert "小计" in detail
+
+
+def test_cart_add_fetch_returns_deduped_count(cfg):
+    """首页二次点击加入购物车：接口返回去重后的真实件数，角标不会虚增。"""
+    client = login_client(cfg)
+    headers = {"X-Requested-With": "fetch"}
+
+    first = client.post("/cart/add", data={"item_id": "I1"}, headers=headers)
+    assert first.status_code == 200
+    assert first.json() == {"ok": True, "count": 1}
+
+    second = client.post("/cart/add", data={"item_id": "I1"}, headers=headers)
+    assert second.status_code == 200
+    assert second.json() == {"ok": True, "count": 1}  # 重复加入件数不变
+    assert fetch_rows(cfg, "SELECT COUNT(*) FROM cart_items")[0][0] == 1
+
+    third = client.post("/cart/add", data={"item_id": "I2"}, headers=headers)
+    assert third.json()["count"] == 2  # 加入不同物品才增加
+

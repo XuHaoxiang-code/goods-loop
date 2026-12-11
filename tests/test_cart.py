@@ -325,13 +325,14 @@ def test_cart_add_fetch_returns_deduped_count(cfg):
 
     first = client.post("/cart/add", data={"item_id": "I1"}, headers=headers)
     assert first.status_code == 200
-    assert first.json() == {"ok": True, "count": 1}
+    assert first.json() == {"ok": True, "added": True, "count": 1}
 
     second = client.post("/cart/add", data={"item_id": "I1"}, headers=headers)
     assert second.status_code == 200
-    assert second.json() == {"ok": True, "count": 1}  # 重复加入件数不变
+    assert second.json() == {"ok": True, "added": False, "count": 1}  # 重复加入件数不变
     assert fetch_rows(cfg, "SELECT COUNT(*) FROM cart_items")[0][0] == 1
 
     third = client.post("/cart/add", data={"item_id": "I2"}, headers=headers)
+    assert third.json()["added"] is True
     assert third.json()["count"] == 2  # 加入不同物品才增加
 

@@ -267,24 +267,26 @@ def create_app(cfg: dict) -> FastAPI:
         if redirect is not None:
             return redirect
         username = current_user(request)
+        added = False
         conn = connect()
         try:
             exists = conn.execute(
                 "SELECT 1 FROM items WHERE item_id = ?", (item_id,)
             ).fetchone()
             if exists:
-                conn.execute(
+                cur = conn.execute(
                     "INSERT OR IGNORE INTO cart_items (username, item_id, created_at) "
                     "VALUES (?, ?, ?)",
                     (username, item_id, datetime.now().isoformat(timespec="seconds")),
                 )
+                added = cur.rowcount == 1
                 conn.commit()
             count = cart_count(conn, username)
         finally:
             conn.close()
 
         if request.headers.get("x-requested-with") == "fetch":
-            return JSONResponse({"ok": True, "count": count})
+            return JSONResponse({"ok": True, "added": added, "count": count})
         return RedirectResponse(url="/cart", status_code=303)
 
     @app.post("/cart/remove")

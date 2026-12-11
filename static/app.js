@@ -47,7 +47,7 @@
             .then(function (data) {
                 // 服务端返回购物车去重后的真实件数：重复加入时角标保持不变
                 setCartBadge(data.count);
-                showToast("已加入购物车");
+                showToast(data.added ? "已加入购物车" : "该物品已加入购物车");
             })
             .catch(function () {
                 showToast("加入失败，请重试");

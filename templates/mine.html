@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>我的推荐 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=9">
+    <link rel="stylesheet" href="/static/style.css?v=10">
 </head>
 <body>
 {% include "_header.html" %}
@@ -22,10 +22,33 @@
         </form>
     </div>
 
+    <form method="get" action="/mine" class="tb-filter">
+        <input type="hidden" name="user_id" value="{{ user_id }}">
+        <label>分类
+            <select name="category">
+                <option value="">全部分类</option>
+                {% for c in categories %}
+                <option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>排序
+            <select name="sort">
+                <option value="score" {% if sort == "score" %}selected{% endif %}>推荐得分</option>
+                <option value="price_asc" {% if sort == "price_asc" %}selected{% endif %}>价格从低到高</option>
+                <option value="price_desc" {% if sort == "price_desc" %}selected{% endif %}>价格从高到低</option>
+            </select>
+        </label>
+        <button type="submit">应用</button>
+        {% if category %}
+        <a class="tb-link" href="/mine?user_id={{ user_id }}&sort={{ sort }}">清除分类筛选</a>
+        {% endif %}
+    </form>
+
     <section class="tb-section">
         <div class="tb-section-head">
-            <h2>为你推荐（Top-{{ recs|length }}）</h2>
-            <span class="tb-sub">内容 + 协同过滤双路合并 · 折后现价</span>
+            <h2>为你推荐（{{ recs|length }} 条）</h2>
+            <span class="tb-sub">内容 + 协同过滤双路合并 · 单品类占比不超过 40%</span>
         </div>
         {% if recs %}
         <ul class="tb-grid">

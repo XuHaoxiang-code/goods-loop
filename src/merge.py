@@ -1,7 +1,8 @@
-"""功能 12：双路合并与推荐理由。"""
+"""功能 12：双路合并与推荐理由（含品类多样性约束）。"""
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -28,15 +29,37 @@ def _reason_for_popular(row: pd.Series) -> str:
     return "你还没有足够的评分记录，先推荐全平台热门好物"
 
 
+def _pick_diverse(
+    group: pd.DataFrame, top_n: int, quota: int, category_map: dict[str, str]
+) -> pd.DataFrame:
+    """按得分顺序挑选，单个品类最多 quota 件，名额不足时用剩余高分补满。"""
+    picked: list[dict] = []
+    deferred: list[dict] = []
+    counts: dict[str, int] = {}
+    for record in group.to_dict("records"):
+        category = category_map.get(str(record["item_id"]), "未知")
+        if counts.get(category, 0) < quota and len(picked) < top_n:
+            counts[category] = counts.get(category, 0) + 1
+            picked.append(record)
+        else:
+            deferred.append(record)
+
+    if len(picked) < top_n:
+        picked.extend(deferred[: top_n - len(picked)])
+    return pd.DataFrame(picked)
+
+
 def merge_recommendations(
     content_rec: pd.DataFrame,
     cf_rec: pd.DataFrame,
     fallback_rec: pd.DataFrame,
     cfg: dict,
+    items: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """两路去重合并成总榜取 TOP_N，写 method 与一句中文理由。
 
     冷启动用户（在 fallback_rec 中有记录）直接使用热门兜底榜，method 为 popular。
+    传入 items 时按 recommend.max_category_share 限制单品类占比，提升推荐多样性。
     输出 data/clean/recommendations.csv。
     """
     top_n = cfg["recommend"]["top_n"]
@@ -111,7 +134,26 @@ def merge_recommendations(
         result = result.sort_values(
             by=["user_id", "score", "item_id"], ascending=[True, False, True]
         )
-        result = result.groupby("user_id", group_keys=False).head(top_n).reset_index(drop=True)
+        share = float(cfg["recommend"].get("max_category_share", 1.0))
+        category_map: dict[str, str] = {}
+        if items is not None and not items.empty:
+            cols = cfg.get("columns", {}).get("items", {})
+            id_col = cols.get("id", "item_id")
+            cat_col = cols.get("category", "category")
+            category_map = dict(
+                zip(items[id_col].astype(str), items[cat_col], strict=True)
+            )
+        if category_map and share < 1:
+            quota = max(1, math.ceil(top_n * share))
+            result = pd.concat(
+                [
+                    _pick_diverse(group, top_n, quota, category_map)
+                    for _, group in result.groupby("user_id", sort=False)
+                ],
+                ignore_index=True,
+            )
+        else:
+            result = result.groupby("user_id", group_keys=False).head(top_n).reset_index(drop=True)
         result["rank"] = result.groupby("user_id").cumcount() + 1
         result = result[OUTPUT_COLUMNS]
 

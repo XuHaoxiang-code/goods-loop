@@ -69,6 +69,7 @@ behaviors: [浏览, 收藏, 成交]
 recommend:
   top_n: 30             # TOP_N：每个用户的推荐条数（我的推荐页展示上限）
   eval_k: 10            # 评估时每用户只取前 eval_k 条，保持 Precision@10 口径
+  max_category_share: 0.4  # 单品类推荐占比上限（0.4 即最多 40%，用于保证多样性）
   neighbor_k: 20        # NEIGHBOR_K
   min_score: 1
   max_score: 5

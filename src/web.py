@@ -52,12 +52,21 @@ CATEGORY_EMOJI = {
     "电器": "🔌",
 }
 
+# 推荐来源的中文说明，用于推荐列表展示
+METHOD_LABELS = {
+    "content": "内容推荐",
+    "usercf": "协同过滤",
+    "both": "双路命中",
+    "popular": "热门兜底",
+}
+
 
 def create_app(cfg: dict) -> FastAPI:
     """创建 FastAPI 应用：注册 / 登录 + 受登录保护的 /mine 与 /item。"""
     app = FastAPI(title="校园好物循环智能推荐系统")
     templates = Jinja2Templates(directory=str(ROOT / "templates"))
     templates.env.globals["category_emoji"] = CATEGORY_EMOJI
+    templates.env.globals["method_labels"] = METHOD_LABELS
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 
     # 会话签名密钥：优先环境变量，其次配置文件，最后兜底（仅开发用）
@@ -505,8 +514,13 @@ def create_app(cfg: dict) -> FastAPI:
         )
 
     @app.get("/mine")
-    def mine(request: Request, user_id: str | None = None):
-        """功能 20：某用户的评分记录 + Top-N 推荐及理由。"""
+    def mine(
+        request: Request,
+        user_id: str | None = None,
+        category: str = "",
+        sort: str = "score",
+    ):
+        """功能 20：某用户的评分记录 + Top-N 推荐及理由，支持分类筛选与排序。"""
         redirect = require_login(request)
         if redirect is not None:
             return redirect
@@ -536,6 +550,19 @@ def create_app(cfg: dict) -> FastAPI:
         finally:
             conn.close()
 
+        records = with_prices(recs.to_dict("records"))
+        categories = sorted({rec["category"] for rec in records})
+        category = category.strip()
+        if category:
+            records = [rec for rec in records if rec["category"] == category]
+        if sort == "price_asc":
+            records.sort(key=lambda rec: rec["price_current"])
+        elif sort == "price_desc":
+            records.sort(key=lambda rec: rec["price_current"], reverse=True)
+        else:
+            sort = "score"
+            records.sort(key=lambda rec: rec["score"], reverse=True)
+
         return templates.TemplateResponse(
             request,
             "mine.html",
@@ -543,7 +570,10 @@ def create_app(cfg: dict) -> FastAPI:
                 "user_id": user_id,
                 "all_users": all_users,
                 "history": history.to_dict("records"),
-                "recs": with_prices(recs.to_dict("records")),
+                "recs": records,
+                "categories": categories,
+                "category": category,
+                "sort": sort,
                 "cart_count": count,
                 "current_user": current_user(request),
             },

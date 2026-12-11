@@ -71,7 +71,9 @@ def run_pipeline(cfg: dict) -> tuple[dict, dict]:
         {"users": clean["users"], "rating_matrix": matrix, "user_sim": user_sim}, cfg
     )
     fallback_rec = build_fallback(dfs_train, cfg)
-    recommendations = merge_recommendations(content_rec, cf_rec, fallback_rec, cfg)
+    recommendations = merge_recommendations(
+        content_rec, cf_rec, fallback_rec, cfg, items=clean["items"]
+    )
     print(f"合并推荐：{recommendations['user_id'].nunique()} 个用户，共 {len(recommendations)} 条")
 
     # 功能 16、17：在 test 上评估并写对比结论

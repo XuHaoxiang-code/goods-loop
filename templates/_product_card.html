@@ -23,11 +23,14 @@
             {% endif %}
             {% if it.method is defined %}
             <span class="badge badge-{{ it.method }}">{{ it.method }}</span>
+            <span class="tb-method-label">{{ method_labels.get(it.method, "") }}</span>
             <span>得分 {{ "%.3f"|format(it.score) }}</span>
             {% endif %}
         </div>
         {% if it.reason is defined %}
-        <div class="tb-reason">推荐理由：{{ it.reason }}</div>
+        <div class="tb-reason" title="{{ it.reason }}">
+            <span class="tb-reason-label">推荐理由</span>{{ it.reason }}
+        </div>
         {% endif %}
         <form method="post" action="/cart/add" class="tb-add js-add-cart">
             <input type="hidden" name="item_id" value="{{ it.item_id }}">

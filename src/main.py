@@ -32,6 +32,7 @@ from load import load_config, load_raw
 from matrix import build_matrix
 from merge import merge_recommendations
 from metrics import evaluate, split_train_test, write_compare
+from pricing import build_prices, save_prices
 from quality import check_quality, write_quality_report
 from similarity import item_similarity, user_similarity
 from usercf import build_cf_topn, build_fallback
@@ -45,6 +46,9 @@ def run_pipeline(cfg: dict) -> tuple[dict, dict]:
     quality_result = check_quality(raw, cfg)
     write_quality_report(quality_result, cfg)
     clean = clean_and_save(raw, cfg)
+
+    # 折扣定价：按成色 / 使用时长 / 购买时间算出折扣率与现价
+    save_prices(build_prices(clean["items"], cfg), cfg)
 
     # 功能 15：先切分，后续训练只用 train
     train, test = split_train_test(clean["ratings"], cfg)

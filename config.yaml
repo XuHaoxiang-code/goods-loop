@@ -21,6 +21,7 @@ paths:
   item_tags: data/clean/item_tags.csv
   item_profile: data/clean/item_profile.csv
   rating_matrix: data/clean/rating_matrix.csv
+  item_price: data/clean/item_price.csv
 
   user_sim: data/clean/user_sim.csv
   item_sim: data/clean/item_sim.csv
@@ -51,6 +52,8 @@ columns:
     price_orig: price_orig
     tags: tags
     published_at: published_at
+    bought_at: bought_at
+    used_months: used_months
   ratings:
     id: rating_id
     user: user_id
@@ -72,6 +75,38 @@ recommend:
   test_ratio: 0.2       # 每个用户留作测试集的比例
   cold_start_threshold: 3   # 评分数少于该值视为新用户
   similar_items: 6      # 物品详情页展示的相似物品数
+
+# ============ 折扣定价（现价 = 原价 × 成色系数 × 使用时长系数 × 购买时间系数） ============
+pricing:
+  # 计算「购买至今」时长的基准日期；留空则取数据中最新的上架时间
+  reference_date: "2026-10-01"
+  # 物品成色（从标题 + 标签中识别，按顺序匹配，未命中记「未知」）
+  condition_factors:
+    未拆封: 0.98
+    几乎全新: 0.95
+    九成新: 0.90
+    八成新: 0.82
+    七成新: 0.72
+    未知: 0.85
+  # 使用时长系数：[已使用月数上限, 系数]，按顺序取第一个满足的上限
+  usage_steps:
+    - [0, 1.00]
+    - [3, 0.98]
+    - [6, 0.96]
+    - [12, 0.92]
+    - [24, 0.86]
+    - [999, 0.80]
+  # 购买时间系数：[购买至今月数上限, 系数]
+  age_steps:
+    - [6, 1.00]
+    - [12, 0.98]
+    - [24, 0.95]
+    - [999, 0.90]
+  # 综合折扣率上下限，避免出现极端价格
+  min_discount: 0.45
+  max_discount: 0.98
+  # 现价保底金额（元）
+  min_price: 0.50
 
 # ============ Web ============
 web:

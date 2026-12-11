@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import random
+from datetime import datetime
 from pathlib import Path
 
 random.seed(2026)
@@ -120,6 +121,28 @@ BOOK_SUFFIXES = ["有少量笔记", "无笔记无划线", "配套习题册", "�
 BEHAVIORS = ["浏览", "浏览", "浏览", "收藏", "收藏", "成交"]
 
 
+def shift_months(moment: datetime, months: int) -> datetime:
+    """把日期往前推若干个月（按自然月计算，日取 28 以内避免月末越界）。"""
+    year = moment.year + (moment.month - 1 - months) // 12
+    month = (moment.month - 1 - months) % 12 + 1
+    return moment.replace(year=year, month=month, day=min(moment.day, 28))
+
+
+def ownership_fields(item_no: int, published: str, tags: str) -> tuple[str, str]:
+    """由 item_id 确定性生成「购买时间 + 已使用月数」，不消耗随机序列。
+
+    这样新增字段不会改变已有标题 / 价格 / 标签 / 日期的取值，
+    购买时间 = 上架时间往前推「已使用月数 + 闲置月数」，保证 购买时间 < 上架时间。
+    """
+    published_dt = datetime.strptime(published, "%Y-%m-%d %H:%M:%S")
+    used = (item_no * 7) % 25
+    if "未拆封" in tags:
+        used = 0
+    idle = item_no % 3  # 到手后闲置几个月才挂出来
+    bought = shift_months(published_dt, used + idle)
+    return bought.strftime("%Y-%m-%d"), str(used)
+
+
 def build_users() -> list[list[str]]:
     rows = [["user_id", "name", "college", "dorm_building", "grade"]]
     for i in range(1, 311):
@@ -146,7 +169,12 @@ def build_users() -> list[list[str]]:
 
 
 def build_items() -> list[list[str]]:
-    rows = [["item_id", "title", "category", "price_orig", "tags", "published_at"]]
+    rows = [
+        [
+            "item_id", "title", "category", "price_orig",
+            "tags", "published_at", "bought_at", "used_months",
+        ]
+    ]
     for i in range(1, 521):
         iid = f"I{i:04d}"
         category = random.choice(CATEGORIES)
@@ -159,7 +187,10 @@ def build_items() -> list[list[str]]:
         tag_pool = CATEGORY_TAGS[category]
         tags = "；".join(random.sample(tag_pool, random.randint(1, min(4, len(tag_pool)))))
         date = f"2026-{random.randint(1, 9):02d}-{random.randint(1, 28):02d} 12:00:00"
-        rows.append([iid, title, category, price, tags, date])
+        bought_at, used_months = ownership_fields(i, date, tags)
+        rows.append(
+            [iid, title, category, price, tags, date, bought_at, used_months]
+        )
 
     # 缺失值
     for idx in (10, 11, 12):

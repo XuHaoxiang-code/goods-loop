@@ -69,7 +69,7 @@ uv run ruff format src/   # 代码格式化
 | 13 | 指标评估与双路对比结论 | `src/metrics.py` | `report/metrics.csv`、`report/compare.md` |
 | 14 | 统计图表 | `src/charts.py` | `report/figures/*.png` |
 | 15 | 建库入库 | `src/db.py` + `schema.sql` | `report/rec.db` |
-| 16 | Web 展示（需登录） | `src/web.py` + `templates/` | `/login`、`/register`、`/mine`、`/item` |
+| 16 | Web 展示（需登录） | `src/web.py` + `templates/` | `/login`、`/register`、`/mine`、`/item`、`/search` |
 | — | 用户注册 / 登录 / 会话 | `src/auth.py` | `accounts` 表（`schema.sql`） |
 | — | 一键入口 | `src/main.py` | 一条命令从 CSV 到网页 |
 
@@ -78,7 +78,7 @@ uv run ruff format src/   # 代码格式化
 - `src/auth.py` 提供密码哈希、账号读写、输入校验与会话读写；密码用 **PBKDF2-HMAC-SHA256 + 每账号独立盐**哈希存储，绝不存明文。
 - 账号表 `accounts` 与推荐数据集的 `users` 表**相互独立**：账号只是「登录门禁」，登录后仍从页面下拉框选择 `U0001~Uxxxx` 查看对应数据集用户的推荐。
 - `src/web.py` 接入 `SessionMiddleware`（签名 cookie），`/mine` 与 `/item` 均需登录，未登录访问会 303 跳转到 `/login`；注册成功后自动登录。
-- 路由：`GET /`（→ `/mine`）、`GET/POST /login`、`GET/POST /register`、`GET /logout`、`GET /mine`、`GET /item`。
+- 路由：`GET /`（→ `/mine`）、`GET/POST /login`、`GET/POST /register`、`GET /logout`、`GET /mine`、`GET /item`、`GET /search`。
 
 ## 评估结果
 
@@ -141,6 +141,7 @@ uv run python src/main.py
 #    http://127.0.0.1:8000/register      注册（成功后自动登录）
 #    http://127.0.0.1:8000/mine          我的推荐页（登录后可切换数据集用户）
 #    http://127.0.0.1:8000/item          物品详情页
+#    http://127.0.0.1:8000/search?q=教材  物品搜索（按名称 / 标签 / 分类，可按分类筛选）
 
 # 5. 查看报告
 #    report/quality.md  metrics.csv  compare.md  decision.md  defense.md  errors.md

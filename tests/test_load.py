@@ -21,7 +21,7 @@ def test_load_config_reads_columns_and_params():
     cfg = load_config(ROOT / "config.yaml")
     assert cfg["columns"]["users"]["id"] == "user_id"
     assert cfg["columns"]["ratings"]["score"] == "rating"
-    assert cfg["recommend"]["top_n"] == 10
+    assert cfg["recommend"]["top_n"] == 30
     assert cfg["recommend"]["neighbor_k"] == 20
 
 

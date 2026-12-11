@@ -107,4 +107,4 @@ def test_recommendations_on_real_data():
     assert {"user_id", "item_id", "score", "method", "reason", "rank"} <= set(rec.columns)
     assert rec["method"].isin(["content", "usercf", "both", "popular"]).all()
     assert rec["reason"].notna().all()
-    assert (rec.groupby("user_id").size() <= 10).all()
+    assert (rec.groupby("user_id").size() <= 30).all()

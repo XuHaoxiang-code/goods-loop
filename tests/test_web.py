@@ -138,3 +138,87 @@ def test_search_no_result_and_login_gate(tmp_path):
     anonymous = TestClient(create_app(build_db(tmp_path)))
     assert anonymous.get("/search?q=数据结构", follow_redirects=False).status_code == 303
 
+
+def test_cart_add_page_and_dedupe(tmp_path):
+    client = authed_client(tmp_path)
+    resp = client.post("/cart/add", data={"item_id": "I1"}, follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/cart"
+
+    client.post("/cart/add", data={"item_id": "I1"})  # 重复加入不应产生两条
+    client.post("/cart/add", data={"item_id": "I2"})
+
+    page = client.get("/cart")
+    assert page.status_code == 200
+    assert "数据结构" in page.text
+    assert "考研英语" in page.text
+    assert page.text.count("数据结构") == 1
+    assert "合计金额" in page.text
+    assert "55.00" in page.text  # 20.00 + 35.00
+    assert "微信支付" in page.text and "支付宝" in page.text  # 支付方式展示
+
+
+def test_cart_remove_and_invalid_item(tmp_path):
+    client = authed_client(tmp_path)
+    client.post("/cart/add", data={"item_id": "I1"})
+    client.post("/cart/add", data={"item_id": "NOT_EXIST"})  # 不存在的物品不入车
+    assert "数据结构" in client.get("/cart").text
+
+    client.post("/cart/remove", data={"item_id": "I1"})
+    resp = client.get("/cart")
+    assert "数据结构" not in resp.text
+    assert "购物车还是空的" in resp.text
+
+
+def test_order_create_and_detail(tmp_path):
+    client = authed_client(tmp_path)
+    client.post("/cart/add", data={"item_id": "I1"})
+    client.post("/cart/add", data={"item_id": "I2"})
+
+    resp = client.post(
+        "/order/create", data={"payment_method": "支付宝"}, follow_redirects=False
+    )
+    assert resp.status_code == 303
+    location = resp.headers["location"]
+    assert location.startswith("/orders/")
+
+    detail = client.get(location)
+    assert detail.status_code == 200
+    assert "支付宝" in detail.text        # 选择的支付方式
+    assert "待支付" in detail.text        # 订单状态
+    assert "55.00" in detail.text         # 合计金额
+    assert "数据结构" in detail.text      # 物品明细
+
+    # 下单后购物车被清空
+    assert "购物车还是空的" in client.get("/cart").text
+    # 订单列表能查到该订单
+    orders = client.get("/orders")
+    assert "支付宝" in orders.text
+    assert "#1" in orders.text
+
+
+def test_order_empty_cart_and_unknown_payment(tmp_path):
+    client = authed_client(tmp_path)
+    resp = client.post("/order/create", data={"payment_method": "支付宝"}, follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/cart"  # 空购物车不下单
+
+    client.post("/cart/add", data={"item_id": "I3"})
+    resp = client.post(
+        "/order/create", data={"payment_method": "不存在的支付方式"}, follow_redirects=False
+    )
+    assert resp.status_code == 303
+    assert "微信支付" in client.get(resp.headers["location"]).text  # 非法方式回落到默认
+
+
+def test_cart_and_orders_login_gate(tmp_path):
+    anonymous = TestClient(create_app(build_db(tmp_path)))
+    assert anonymous.get("/cart", follow_redirects=False).status_code == 303
+    assert anonymous.get("/orders", follow_redirects=False).status_code == 303
+    assert anonymous.get("/orders/1", follow_redirects=False).status_code == 303
+    assert (
+        anonymous.post("/cart/add", data={"item_id": "I1"}, follow_redirects=False).status_code
+        == 303
+    )
+
+

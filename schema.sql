@@ -52,3 +52,31 @@ CREATE TABLE IF NOT EXISTS accounts (
     salt          TEXT NOT NULL,        -- 每个账号独立的盐（十六进制）
     created_at    TEXT NOT NULL
 );
+
+-- 购物车表（按登录账号隔离，同一账号同一物品只保留一条）
+CREATE TABLE IF NOT EXISTS cart_items (
+    cart_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    username   TEXT NOT NULL,
+    item_id    TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (username, item_id)
+);
+
+-- 订单主表：只记录下单信息与所选支付方式，不涉及真实支付
+CREATE TABLE IF NOT EXISTS orders (
+    order_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    username       TEXT NOT NULL,
+    total_amount   REAL NOT NULL,
+    payment_method TEXT NOT NULL,
+    status         TEXT NOT NULL,
+    created_at     TEXT NOT NULL
+);
+
+-- 订单明细：下单时把购物车中的物品快照进来
+CREATE TABLE IF NOT EXISTS order_items (
+    order_id INTEGER NOT NULL,
+    item_id  TEXT NOT NULL,
+    title    TEXT,
+    price    REAL,
+    FOREIGN KEY (order_id) REFERENCES orders (order_id)
+);

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>我的订单 - 校园好物循环</title>
+    <link rel="stylesheet" href="/static/style.css?v=5">
+</head>
+<body>
+<header class="site-header">
+    <h1>我的订单</h1>
+    <div class="header-links">
+        <a class="item-link" href="/mine">我的推荐</a>
+        <a class="item-link" href="/search">搜索物品</a>
+        <a class="item-link active" href="/orders">我的订单</a>
+        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
+    </div>
+    <div class="auth-bar">
+        <span class="auth-user">账号：{{ current_user }}</span>
+        <a class="item-link" href="/logout">退出登录</a>
+    </div>
+</header>
+<main>
+    <section id="order-list">
+        <h2>订单记录（{{ orders|length }} 笔）</h2>
+        {% if orders %}
+        <table class="data-table">
+            <thead><tr><th>订单号</th><th>物品数</th><th>金额</th><th>支付方式</th><th>状态</th><th>下单时间</th><th>操作</th></tr></thead>
+            <tbody>
+            {% for o in orders %}
+            <tr>
+                <td>#{{ o.order_id }}</td>
+                <td>{{ o.item_count }} 件</td>
+                <td>{{ "%.2f"|format(o.total_amount) }} 元</td>
+                <td>{{ o.payment_method }}</td>
+                <td><span class="status-chip">{{ o.status }}</span></td>
+                <td>{{ o.created_at }}</td>
+                <td><a href="/orders/{{ o.order_id }}">查看详情</a></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="placeholder">还没有订单，去 <a href="/cart">购物车</a> 结算试试。</p>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

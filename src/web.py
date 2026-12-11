@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -32,6 +33,9 @@ from auth import (
 # 模板与静态资源放在项目根目录下（web.py 位于 src/，所以上溯一级）
 ROOT = Path(__file__).resolve().parents[1]
 
+# 下单页展示的常见支付方式（演示环境不接入真实支付）
+PAYMENT_METHODS = ["微信支付", "支付宝", "银行卡", "校园一卡通", "货到付款"]
+
 
 def create_app(cfg: dict) -> FastAPI:
     """创建 FastAPI 应用：注册 / 登录 + 受登录保护的 /mine 与 /item。"""
@@ -55,6 +59,15 @@ def create_app(cfg: dict) -> FastAPI:
         if current_user(request) is None:
             return RedirectResponse(url="/login", status_code=303)
         return None
+
+    def cart_count(conn: sqlite3.Connection, username: str | None) -> int:
+        """当前账号购物车内的物品件数，用于各页面顶部角标。"""
+        if username is None:
+            return 0
+        row = conn.execute(
+            "SELECT COUNT(*) FROM cart_items WHERE username = ?", (username,)
+        ).fetchone()
+        return row[0] if row else 0
 
     @app.get("/", include_in_schema=False)
     def index():
@@ -155,6 +168,7 @@ def create_app(cfg: dict) -> FastAPI:
                 sql += " WHERE " + " AND ".join(conds)
             sql += " GROUP BY i.item_id ORDER BY i.category, i.item_id"
             results = pd.read_sql_query(sql, conn, params=tuple(params) if params else None)
+            count = cart_count(conn, current_user(request))
         finally:
             conn.close()
 
@@ -166,7 +180,212 @@ def create_app(cfg: dict) -> FastAPI:
                 "category": category,
                 "categories": categories,
                 "results": results.to_dict("records"),
+                "cart_count": count,
                 "current_user": current_user(request),
+            },
+        )
+
+    # ============ 购物车 ============
+    @app.post("/cart/add")
+    def cart_add(request: Request, item_id: str = Form("")):
+        """把物品加入当前账号的购物车（重复加入不会产生多条）。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        username = current_user(request)
+        conn = connect()
+        try:
+            exists = conn.execute(
+                "SELECT 1 FROM items WHERE item_id = ?", (item_id,)
+            ).fetchone()
+            if exists:
+                conn.execute(
+                    "INSERT OR IGNORE INTO cart_items (username, item_id, created_at) "
+                    "VALUES (?, ?, ?)",
+                    (username, item_id, datetime.now().isoformat(timespec="seconds")),
+                )
+                conn.commit()
+        finally:
+            conn.close()
+        return RedirectResponse(url="/cart", status_code=303)
+
+    @app.post("/cart/remove")
+    def cart_remove(request: Request, item_id: str = Form("")):
+        """从购物车移除某件物品。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        username = current_user(request)
+        conn = connect()
+        try:
+            conn.execute(
+                "DELETE FROM cart_items WHERE username = ? AND item_id = ?",
+                (username, item_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return RedirectResponse(url="/cart", status_code=303)
+
+    @app.get("/cart")
+    def cart_page(request: Request):
+        """购物车页：列出物品、合计金额，并提供支付方式选择与下单入口。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        username = current_user(request)
+        conn = connect()
+        try:
+            items = pd.read_sql_query(
+                "SELECT c.item_id, i.title, i.category, i.price_orig, i.tags "
+                "FROM cart_items c JOIN items i ON c.item_id = i.item_id "
+                "WHERE c.username = ? ORDER BY c.created_at DESC, c.cart_id DESC",
+                conn,
+                params=(username,),
+            )
+        finally:
+            conn.close()
+
+        total = float(items["price_orig"].sum()) if not items.empty else 0.0
+        return templates.TemplateResponse(
+            request,
+            "cart.html",
+            {
+                "items": items.to_dict("records"),
+                "total": total,
+                "payment_methods": PAYMENT_METHODS,
+                "cart_count": len(items),
+                "current_user": username,
+            },
+        )
+
+    # ============ 下单（不接入真实支付） ============
+    @app.post("/order/create")
+    def order_create(request: Request, payment_method: str = Form("")):
+        """用购物车内容生成订单：仅记录所选支付方式，不做真实扣款。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        username = current_user(request)
+        method = payment_method if payment_method in PAYMENT_METHODS else PAYMENT_METHODS[0]
+
+        conn = connect()
+        try:
+            items = pd.read_sql_query(
+                "SELECT c.item_id, i.title, i.price_orig FROM cart_items c "
+                "JOIN items i ON c.item_id = i.item_id WHERE c.username = ?",
+                conn,
+                params=(username,),
+            )
+            if items.empty:
+                return RedirectResponse(url="/cart", status_code=303)
+            total = round(float(items["price_orig"].sum()), 2)
+            cur = conn.execute(
+                "INSERT INTO orders (username, total_amount, payment_method, status, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    username,
+                    total,
+                    method,
+                    "待支付",
+                    datetime.now().isoformat(timespec="seconds"),
+                ),
+            )
+            order_id = cur.lastrowid
+            conn.executemany(
+                "INSERT INTO order_items (order_id, item_id, title, price) VALUES (?, ?, ?, ?)",
+                [
+                    (order_id, row.item_id, row.title, float(row.price_orig))
+                    for row in items.itertuples(index=False)
+                ],
+            )
+            conn.execute("DELETE FROM cart_items WHERE username = ?", (username,))
+            conn.commit()
+        finally:
+            conn.close()
+        return RedirectResponse(url=f"/orders/{order_id}", status_code=303)
+
+    @app.get("/orders")
+    def orders_page(request: Request):
+        """当前账号的订单列表。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        username = current_user(request)
+        conn = connect()
+        try:
+            orders = pd.read_sql_query(
+                "SELECT o.order_id, o.total_amount, o.payment_method, o.status, o.created_at, "
+                "COUNT(oi.item_id) AS item_count "
+                "FROM orders o LEFT JOIN order_items oi ON o.order_id = oi.order_id "
+                "WHERE o.username = ? GROUP BY o.order_id ORDER BY o.order_id DESC",
+                conn,
+                params=(username,),
+            )
+            count = cart_count(conn, username)
+        finally:
+            conn.close()
+
+        return templates.TemplateResponse(
+            request,
+            "orders.html",
+            {
+                "orders": orders.to_dict("records"),
+                "cart_count": count,
+                "current_user": username,
+            },
+        )
+
+    @app.get("/orders/{order_id}")
+    def order_detail(request: Request, order_id: int):
+        """订单详情：物品明细、合计、所选支付方式与订单状态。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        username = current_user(request)
+        conn = connect()
+        try:
+            order = conn.execute(
+                "SELECT order_id, total_amount, payment_method, status, created_at "
+                "FROM orders WHERE order_id = ? AND username = ?",
+                (order_id, username),
+            ).fetchone()
+            if order is None:
+                return templates.TemplateResponse(
+                    request,
+                    "order_detail.html",
+                    {
+                        "order": None,
+                        "items": [],
+                        "cart_count": cart_count(conn, username),
+                        "current_user": username,
+                    },
+                    status_code=404,
+                )
+            items = pd.read_sql_query(
+                "SELECT oi.item_id, oi.title, oi.price FROM order_items oi "
+                "WHERE oi.order_id = ? ORDER BY oi.item_id",
+                conn,
+                params=(order_id,),
+            )
+            count = cart_count(conn, username)
+        finally:
+            conn.close()
+
+        return templates.TemplateResponse(
+            request,
+            "order_detail.html",
+            {
+                "order": {
+                    "order_id": order[0],
+                    "total_amount": order[1],
+                    "payment_method": order[2],
+                    "status": order[3],
+                    "created_at": order[4],
+                },
+                "items": items.to_dict("records"),
+                "cart_count": count,
+                "current_user": username,
             },
         )
 
@@ -197,6 +416,7 @@ def create_app(cfg: dict) -> FastAPI:
                 conn,
                 params=(user_id, cfg["recommend"]["top_n"]) if user_id is not None else None,
             )
+            count = cart_count(conn, current_user(request))
         finally:
             conn.close()
 
@@ -208,6 +428,7 @@ def create_app(cfg: dict) -> FastAPI:
                 "all_users": all_users,
                 "history": history.to_dict("records"),
                 "recs": recs.to_dict("records"),
+                "cart_count": count,
                 "current_user": current_user(request),
             },
         )
@@ -235,6 +456,7 @@ def create_app(cfg: dict) -> FastAPI:
                 conn,
                 params=(item_id,) if item_id is not None else None,
             )
+            count = cart_count(conn, current_user(request))
         finally:
             conn.close()
 
@@ -281,6 +503,7 @@ def create_app(cfg: dict) -> FastAPI:
                 "info": info_rec,
                 "stats": stats_rec,
                 "similar": similar,
+                "cart_count": count,
                 "current_user": current_user(request),
             },
         )

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>搜索物品 - 校园好物循环</title>
+    <link rel="stylesheet" href="/static/style.css?v=4">
+</head>
+<body>
+<header class="site-header">
+    <h1>搜索物品</h1>
+    <form method="get" action="/search" class="search-form">
+        <input type="search" name="q" value="{{ q }}" placeholder="输入物品名称、标签或分类" autofocus>
+        <select name="category">
+            <option value="">全部分类</option>
+            {% for c in categories %}
+            <option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">搜索</button>
+    </form>
+    <div class="auth-bar">
+        <a class="item-link" href="/mine">← 返回我的推荐</a>
+        <span class="auth-user">账号：{{ current_user }}</span>
+        <a class="item-link" href="/logout">退出登录</a>
+    </div>
+</header>
+<main>
+    <section id="search-results">
+        <h2>搜索结果（共 {{ results|length }} 件）</h2>
+        {% if results %}
+        <ul class="item-grid">
+            {% for it in results %}
+            <li class="item-card">
+                <a class="item-title" href="/item?item_id={{ it.item_id }}">{{ it.title }}</a>
+                <div class="item-meta">
+                    <span class="category-chip">{{ it.category }}</span>
+                    <span>原价 {{ it.price_orig }} 元</span>
+                </div>
+                <div class="item-tags">标签：{{ it.tags }}</div>
+                <div class="item-meta">
+                    评分人数 {{ it.rating_count }} ｜ 平均分
+                    {% if it.avg_rating is not none %}{{ it.avg_rating }}{% else %}暂无{% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="placeholder">没有找到匹配的物品，换个关键词或分类试试。</p>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

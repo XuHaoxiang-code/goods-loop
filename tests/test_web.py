@@ -102,3 +102,39 @@ def test_item_page_unknown_item(tmp_path):
 def test_static_css_served(tmp_path):
     client = authed_client(tmp_path)
     assert client.get("/static/style.css").status_code == 200
+
+
+def test_search_by_title_keyword(tmp_path):
+    client = authed_client(tmp_path)
+    resp = client.get("/search?q=数据结构")
+    assert resp.status_code == 200
+    assert "数据结构" in resp.text   # 命中的物品名
+    assert "考研英语" not in resp.text  # 未命中的物品不出现
+
+
+def test_search_by_category_keyword(tmp_path):
+    client = authed_client(tmp_path)
+    resp = client.get("/search?q=图书")
+    assert resp.status_code == 200
+    assert "数据结构" in resp.text
+    assert "考研英语" in resp.text
+    assert "衣架" not in resp.text
+
+
+def test_search_by_category_filter(tmp_path):
+    client = authed_client(tmp_path)
+    resp = client.get("/search?category=生活")
+    assert resp.status_code == 200
+    assert "衣架" in resp.text
+    assert "数据结构" not in resp.text
+
+
+def test_search_no_result_and_login_gate(tmp_path):
+    client = authed_client(tmp_path)
+    resp = client.get("/search?q=不存在的物品")
+    assert resp.status_code == 200
+    assert "没有找到匹配的物品" in resp.text
+
+    anonymous = TestClient(create_app(build_db(tmp_path)))
+    assert anonymous.get("/search?q=数据结构", follow_redirects=False).status_code == 303
+

@@ -123,6 +123,53 @@ def create_app(cfg: dict) -> FastAPI:
         return RedirectResponse(url="/login", status_code=303)
 
     # ============ 受登录保护的业务页面 ============
+    # ============ 物品搜索 ============
+    @app.get("/search")
+    def search(request: Request, q: str = "", category: str = ""):
+        """按关键词搜索物品：匹配物品名称、标签与分类，也可按分类精确筛选。"""
+        redirect = require_login(request)
+        if redirect is not None:
+            return redirect
+        q = q.strip()
+        category = category.strip()
+        conn = connect()
+        try:
+            categories = [
+                r[0] for r in conn.execute("SELECT DISTINCT category FROM items ORDER BY category")
+            ]
+            sql = (
+                "SELECT i.item_id, i.title, i.category, i.price_orig, i.tags, i.published_at, "
+                "COUNT(r.rating_id) AS rating_count, ROUND(AVG(r.rating), 2) AS avg_rating "
+                "FROM items i LEFT JOIN ratings r ON r.item_id = i.item_id"
+            )
+            conds: list[str] = []
+            params: list[str] = []
+            if q:
+                conds.append("(i.title LIKE ? OR i.category LIKE ? OR i.tags LIKE ?)")
+                like = f"%{q}%"
+                params += [like, like, like]
+            if category:
+                conds.append("i.category = ?")
+                params.append(category)
+            if conds:
+                sql += " WHERE " + " AND ".join(conds)
+            sql += " GROUP BY i.item_id ORDER BY i.category, i.item_id"
+            results = pd.read_sql_query(sql, conn, params=tuple(params) if params else None)
+        finally:
+            conn.close()
+
+        return templates.TemplateResponse(
+            request,
+            "search.html",
+            {
+                "q": q,
+                "category": category,
+                "categories": categories,
+                "results": results.to_dict("records"),
+                "current_user": current_user(request),
+            },
+        )
+
     @app.get("/mine")
     def mine(request: Request, user_id: str | None = None):
         """功能 20：某用户的评分记录 + Top-N 推荐及理由。"""

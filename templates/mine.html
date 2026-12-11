@@ -3,73 +3,66 @@
 <head>
     <meta charset="UTF-8">
     <title>我的推荐 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
-<header class="site-header">
-    <h1>我的推荐</h1>
-    <form method="get" action="/mine" class="user-select">
-        <label>选择用户：
-            <select name="user_id">
-                {% for uid in all_users %}
-                <option value="{{ uid }}" {% if uid == user_id %}selected{% endif %}>{{ uid }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <button type="submit">查看推荐</button>
-        <a class="item-link" href="/item">去物品详情页 →</a>
-    </form>
-    <form method="get" action="/search" class="search-form">
-        <input type="search" name="q" placeholder="搜索物品 / 分类">
-        <button type="submit">搜索</button>
-    </form>
-    <div class="auth-bar">
-        <a class="item-link" href="/orders">我的订单</a>
-        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
-        <span class="auth-user">账号：{{ current_user }}</span>
-        <a class="item-link" href="/logout">退出登录</a>
+{% include "_header.html" %}
+<main class="tb-main">
+    <div class="tb-pagebar">
+        <h1>我的推荐</h1>
+        <form method="get" action="/mine" class="user-select">
+            <label>选择用户：
+                <select name="user_id">
+                    {% for uid in all_users %}
+                    <option value="{{ uid }}" {% if uid == user_id %}selected{% endif %}>{{ uid }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button type="submit">查看推荐</button>
+        </form>
     </div>
-</header>
-<main>
-    <section id="rating-history">
-        <h2>我的评分记录（共 {{ history|length }} 条）</h2>
+
+    <section class="tb-section">
+        <div class="tb-section-head">
+            <h2>为你推荐（Top-{{ recs|length }}）</h2>
+            <span class="tb-sub">内容 + 协同过滤双路合并 · 折后现价</span>
+        </div>
+        {% if recs %}
+        <ul class="tb-grid">
+            {% for rec in recs %}
+            {% set it = rec %}
+            {% include "_product_card.html" %}
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="placeholder">该用户暂无推荐结果（新用户或数据不足）。</p>
+        {% endif %}
+    </section>
+
+    <section class="tb-section">
+        <div class="tb-section-head">
+            <h2>我的评分记录（共 {{ history|length }} 条）</h2>
+            <span class="tb-sub">最近 30 条</span>
+        </div>
         {% if history %}
         <table class="data-table">
             <thead><tr><th>物品</th><th>分类</th><th>评分</th><th>行为</th><th>时间</th></tr></thead>
             <tbody>
             {% for r in history %}
             <tr>
-                <td><a href="/item?item_id={{ r.item_id }}">{{ r.title }}</a></td>
+                <td>
+                    <a class="tb-row-link" href="/item?item_id={{ r.item_id }}">{{ r.title }}</a>
+                </td>
                 <td>{{ r.category }}</td>
-                <td>{{ r.rating }}</td>
+                <td><span class="rating-star">{{ r.rating }}</span></td>
                 <td>{{ r.behavior }}</td>
-                <td>{{ r.created_at }}</td>
+                <td class="tb-muted">{{ r.created_at }}</td>
             </tr>
             {% endfor %}
             </tbody>
         </table>
         {% else %}
         <p class="placeholder">该用户暂无评分记录。</p>
-        {% endif %}
-    </section>
-
-    <section id="recommendations">
-        <h2>为你推荐（Top-{{ recs|length }}）</h2>
-        {% if recs %}
-        <ol class="rec-list">
-            {% for rec in recs %}
-            <li class="rec-item method-{{ rec.method }}">
-                <div class="rec-title">
-                    <a href="/item?item_id={{ rec.item_id }}">{{ rec.title }}</a>
-                    <span class="badge badge-{{ rec.method }}">{{ rec.method }}</span>
-                </div>
-                <div class="rec-meta">分类：{{ rec.category }}｜得分：{{ "%.3f"|format(rec.score) }}</div>
-                <div class="rec-reason">推荐理由：{{ rec.reason }}</div>
-            </li>
-            {% endfor %}
-        </ol>
-        {% else %}
-        <p class="placeholder">该用户暂无推荐结果（新用户或数据不足）。</p>
         {% endif %}
     </section>
 </main>

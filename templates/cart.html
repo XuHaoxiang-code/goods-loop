@@ -3,36 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <title>购物车 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
-<header class="site-header">
-    <h1>购物车</h1>
-    <div class="header-links">
-        <a class="item-link" href="/mine">我的推荐</a>
-        <a class="item-link" href="/search">搜索物品</a>
-        <a class="item-link" href="/orders">我的订单</a>
-        <a class="item-link active" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
-    </div>
-    <div class="auth-bar">
-        <span class="auth-user">账号：{{ current_user }}</span>
-        <a class="item-link" href="/logout">退出登录</a>
-    </div>
-</header>
-<main>
-    <section id="cart-items">
-        <h2>购物车物品（{{ items|length }} 件）</h2>
+{% include "_header.html" %}
+<main class="tb-main">
+    <section class="tb-section">
+        <div class="tb-section-head">
+            <h2>购物车物品（{{ items|length }} 件）</h2>
+            <span class="tb-sub">已按折扣后现价结算</span>
+        </div>
         {% if items %}
         <table class="data-table">
             <thead><tr><th>物品</th><th>分类</th><th>现价（原价）</th><th>操作</th></tr></thead>
             <tbody>
             {% for it in items %}
             <tr>
-                <td><a href="/item?item_id={{ it.item_id }}">{{ it.title }}</a></td>
+                <td>
+                    <span class="cart-thumb cat-{{ it.category }}">{{ category_emoji.get(it.category, "📦") }}</span>
+                    <a class="tb-row-link" href="/item?item_id={{ it.item_id }}">{{ it.title }}</a>
+                </td>
                 <td>{{ it.category }}</td>
                 <td>
-                    <span class="price-now">{{ "%.2f"|format(it.price_current) }} 元</span>
-                    <span class="price-orig">{{ "%.2f"|format(it.price_orig) }} 元</span>
+                    <span class="tb-price tb-price-sm">
+                        <span class="tb-yen">¥</span>{{ "%.2f"|format(it.price_current) }} 元
+                    </span>
+                    <span class="price-orig">¥{{ "%.2f"|format(it.price_orig) }}</span>
                     {% if it.discount_rate < 1 %}
                     <span class="discount-chip">{{ "%.1f"|format(it.discount_rate * 10) }} 折</span>
                     {% endif %}
@@ -52,9 +48,9 @@
         {% endif %}
     </section>
 
-    <section id="checkout">
-        <h2>结算信息</h2>
-        <p class="total-line">合计金额：<strong>{{ "%.2f"|format(total) }} 元</strong>（共 {{ items|length }} 件，已按折扣后现价结算）</p>
+    <section class="tb-section" id="checkout">
+        <div class="tb-section-head"><h2>结算信息</h2></div>
+        <p class="total-line">合计金额：<strong class="tb-total">¥{{ "%.2f"|format(total) }} 元</strong>（共 {{ items|length }} 件，已按折扣后现价结算）</p>
         {% if items %}
         <form method="post" action="/order/create" class="checkout-form">
             <div class="pay-options">
@@ -67,7 +63,7 @@
             </div>
             <p class="notice">演示环境：仅展示常见支付方式，提交后只生成订单记录，不会跳转真实支付或产生扣款。</p>
             <div class="form-actions">
-                <button type="submit">提交订单</button>
+                <button type="submit" class="btn-primary">提交订单</button>
             </div>
         </form>
         {% else %}

@@ -3,43 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <title>订单详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
-<header class="site-header">
-    <h1>订单详情</h1>
-    <div class="header-links">
-        <a class="item-link" href="/mine">我的推荐</a>
-        <a class="item-link" href="/search">搜索物品</a>
-        <a class="item-link" href="/orders">我的订单</a>
-        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
-    </div>
-    <div class="auth-bar">
-        <span class="auth-user">账号：{{ current_user }}</span>
-        <a class="item-link" href="/logout">退出登录</a>
-    </div>
-</header>
-<main>
+{% include "_header.html" %}
+<main class="tb-main">
     {% if order %}
-    <section id="order-info">
-        <h2>订单 #{{ order.order_id }}</h2>
+    <section class="tb-section">
+        <div class="tb-section-head"><h2>订单 #{{ order.order_id }}</h2></div>
         <ul class="info-list">
             <li>状态：<span class="status-chip">{{ order.status }}</span></li>
             <li>支付方式：{{ order.payment_method }}</li>
-            <li>合计金额：{{ "%.2f"|format(order.total_amount) }} 元</li>
+            <li>合计金额：<strong class="tb-total">¥{{ "%.2f"|format(order.total_amount) }} 元</strong></li>
             <li>下单时间：{{ order.created_at }}</li>
         </ul>
     </section>
 
-    <section id="order-items">
-        <h2>物品明细（{{ items|length }} 件）</h2>
+    <section class="tb-section">
+        <div class="tb-section-head"><h2>物品明细（{{ items|length }} 件）</h2></div>
         <table class="data-table">
             <thead><tr><th>物品</th><th>成交价（折后现价）</th></tr></thead>
             <tbody>
             {% for it in items %}
             <tr>
-                <td><a href="/item?item_id={{ it.item_id }}">{{ it.title }}</a></td>
-                <td>{{ "%.2f"|format(it.price) }} 元</td>
+                <td><a class="tb-row-link" href="/item?item_id={{ it.item_id }}">{{ it.title }}</a></td>
+                <td><span class="tb-price tb-price-sm"><span class="tb-yen">¥</span>{{ "%.2f"|format(it.price) }} 元</span></td>
             </tr>
             {% endfor %}
             </tbody>

@@ -37,11 +37,24 @@ ROOT = Path(__file__).resolve().parents[1]
 # 下单页展示的常见支付方式（演示环境不接入真实支付）
 PAYMENT_METHODS = ["微信支付", "支付宝", "银行卡", "校园一卡通", "货到付款"]
 
+# 商品卡片没有真实图片，用分类表情 + 渐变底色模拟商品图
+CATEGORY_EMOJI = {
+    "图书": "📚",
+    "数码": "💻",
+    "服饰": "👕",
+    "运动": "🏀",
+    "生活": "🧺",
+    "美妆": "💄",
+    "文具": "✏️",
+    "电器": "🔌",
+}
+
 
 def create_app(cfg: dict) -> FastAPI:
     """创建 FastAPI 应用：注册 / 登录 + 受登录保护的 /mine 与 /item。"""
     app = FastAPI(title="校园好物循环智能推荐系统")
     templates = Jinja2Templates(directory=str(ROOT / "templates"))
+    templates.env.globals["category_emoji"] = CATEGORY_EMOJI
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 
     # 会话签名密钥：优先环境变量，其次配置文件，最后兜底（仅开发用）
@@ -452,7 +465,8 @@ def create_app(cfg: dict) -> FastAPI:
                 params=(user_id,) if user_id is not None else None,
             )
             recs = pd.read_sql_query(
-                "SELECT rec.item_id, i.title, i.category, rec.score, rec.method, rec.reason "
+                "SELECT rec.item_id, i.title, i.category, i.price_orig, i.tags, "
+                "rec.score, rec.method, rec.reason "
                 "FROM recommendations rec JOIN items i ON rec.item_id = i.item_id "
                 "WHERE rec.user_id = ? ORDER BY rec.score DESC, rec.item_id LIMIT ?",
                 conn,
@@ -469,7 +483,7 @@ def create_app(cfg: dict) -> FastAPI:
                 "user_id": user_id,
                 "all_users": all_users,
                 "history": history.to_dict("records"),
-                "recs": recs.to_dict("records"),
+                "recs": with_prices(recs.to_dict("records")),
                 "cart_count": count,
                 "current_user": current_user(request),
             },
@@ -526,7 +540,8 @@ def create_app(cfg: dict) -> FastAPI:
                 conn = connect()
                 try:
                     titles = pd.read_sql_query(
-                        f"SELECT item_id, title FROM items WHERE item_id IN ({placeholders})",
+                        "SELECT item_id, title, category, price_orig, tags "
+                        f"FROM items WHERE item_id IN ({placeholders})",
                         conn,
                         params=tuple(ids),
                     )
@@ -535,7 +550,12 @@ def create_app(cfg: dict) -> FastAPI:
                 sim_df = sim_df.merge(
                     titles, left_on="similar_item_id", right_on="item_id", how="left"
                 )
-                similar = sim_df[["similar_item_id", "title", "similarity"]].to_dict("records")
+                records = sim_df[
+                    ["similar_item_id", "title", "category", "price_orig", "tags", "similarity"]
+                ].to_dict("records")
+                for rec in records:
+                    rec["item_id"] = rec.pop("similar_item_id")
+                similar = with_prices(records)
 
         return templates.TemplateResponse(
             request,

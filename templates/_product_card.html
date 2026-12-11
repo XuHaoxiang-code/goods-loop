@@ -1,0 +1,37 @@
+<li class="tb-card">
+    <a class="tb-cover cat-{{ it.category }}" href="/item?item_id={{ it.item_id }}">
+        <span class="tb-cover-emoji">{{ category_emoji.get(it.category, "📦") }}</span>
+        {% if it.discount_rate is defined and it.discount_rate < 1 %}
+        <span class="tb-cover-tag">{{ "%.1f"|format(it.discount_rate * 10) }} 折</span>
+        {% endif %}
+    </a>
+    <div class="tb-card-body">
+        <div class="tb-price">
+            <span class="tb-yen">¥</span><span class="tb-price-num">{{ "%.2f"|format(it.price_current) }} 元</span>
+            {% if it.price_orig is defined and it.price_orig > it.price_current %}
+            <span class="price-orig">¥{{ "%.2f"|format(it.price_orig) }}</span>
+            {% endif %}
+        </div>
+        <a class="tb-title" href="/item?item_id={{ it.item_id }}">{{ it.title }}</a>
+        <div class="tb-meta">
+            <span class="tb-cat">{{ it.category }}</span>
+            {% if it.rating_count is defined and it.rating_count %}
+            <span>评分 {{ it.avg_rating }}（{{ it.rating_count }} 人）</span>
+            {% endif %}
+            {% if it.similarity is defined %}
+            <span>相似度 {{ "%.3f"|format(it.similarity) }}</span>
+            {% endif %}
+            {% if it.method is defined %}
+            <span class="badge badge-{{ it.method }}">{{ it.method }}</span>
+            <span>得分 {{ "%.3f"|format(it.score) }}</span>
+            {% endif %}
+        </div>
+        {% if it.reason is defined %}
+        <div class="tb-reason">推荐理由：{{ it.reason }}</div>
+        {% endif %}
+        <form method="post" action="/cart/add" class="tb-add">
+            <input type="hidden" name="item_id" value="{{ it.item_id }}">
+            <button type="submit">加入购物车</button>
+        </form>
+    </div>
+</li>

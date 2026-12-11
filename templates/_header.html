@@ -1,0 +1,17 @@
+<header class="tb-header">
+    <div class="tb-header-inner">
+        <a class="tb-logo" href="/mine">校园好物<span>循环</span></a>
+        <form class="tb-search" method="get" action="/search">
+            <input type="search" name="q" value="{{ q|default('') }}"
+                   placeholder="搜索物品名称、标签或分类" autocomplete="off">
+            <button type="submit">搜索</button>
+        </form>
+        <nav class="tb-links">
+            <a href="/mine">我的推荐</a>
+            <a href="/orders">我的订单</a>
+            <a href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
+            <span class="tb-user">{{ current_user }}</span>
+            <a href="/logout">退出</a>
+        </nav>
+    </div>
+</header>

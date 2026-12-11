@@ -3,55 +3,49 @@
 <head>
     <meta charset="UTF-8">
     <title>物品详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
-<header class="site-header">
-    <h1>物品详情</h1>
-    <div class="header-links">
-        <a class="item-link" href="/mine">我的推荐</a>
-        <a class="item-link" href="/search">搜索物品</a>
-        <a class="item-link" href="/orders">我的订单</a>
-        <a class="item-link" href="/cart">购物车{% if cart_count %}（{{ cart_count }}）{% endif %}</a>
-    </div>
-    <div class="auth-bar">
-        <span class="auth-user">账号：{{ current_user }}</span>
-        <a class="item-link" href="/logout">退出登录</a>
-    </div>
-</header>
-<main>
+{% include "_header.html" %}
+<main class="tb-main">
     {% if info %}
-    <section id="item">
-        <h2>{{ info.title }}</h2>
-        <ul class="info-list">
-            <li>分类：{{ info.category }}</li>
-            <li>
-                现价：<span class="price-now">{{ "%.2f"|format(price.price_current) }} 元</span>
-                <span class="price-orig">原价 {{ "%.2f"|format(info.price_orig) }} 元</span>
-                {% if price.discount_rate < 1 %}
-                <span class="discount-chip">{{ "%.1f"|format(price.discount_rate * 10) }} 折</span>
-                {% endif %}
-            </li>
-            <li>发布时间：{{ info.published_at }}</li>
-            <li>标签：{{ info.tags }}</li>
-            <li>评分人数：{{ stats.rating_count }} ｜ 平均分：{{ stats.avg_rating }}</li>
-        </ul>
-        <form method="post" action="/cart/add" class="cart-action">
-            <input type="hidden" name="item_id" value="{{ info.item_id }}">
-            <button type="submit" class="btn-primary">加入购物车</button>
-            <a class="item-link" href="/cart">去购物车结算 →</a>
-        </form>
+    <section class="tb-detail">
+        <div class="tb-detail-cover cat-{{ info.category }}">
+            <span class="tb-cover-emoji">{{ category_emoji.get(info.category, "📦") }}</span>
+        </div>
+        <div class="tb-detail-info">
+            <h1>{{ info.title }}</h1>
+            <div class="tb-price-panel">
+                <div class="tb-price-line">
+                    <span class="tb-yen">¥</span><span class="tb-price-big">{{ "%.2f"|format(price.price_current) }} 元</span>
+                    <span class="price-orig">原价 {{ "%.2f"|format(info.price_orig) }} 元</span>
+                    {% if price.discount_rate < 1 %}
+                    <span class="discount-chip">{{ "%.1f"|format(price.discount_rate * 10) }} 折</span>
+                    {% endif %}
+                </div>
+                <div class="tb-sold">分类：{{ info.category }} ｜ 发布时间：{{ info.published_at }}</div>
+            </div>
+            <ul class="info-list">
+                <li>标签：{{ info.tags }}</li>
+                <li>评分人数：{{ stats.rating_count }} ｜ 平均分：{{ stats.avg_rating }}</li>
+            </ul>
+            <form method="post" action="/cart/add" class="tb-buy">
+                <input type="hidden" name="item_id" value="{{ info.item_id }}">
+                <button type="submit" class="btn-primary">加入购物车</button>
+                <a class="tb-link" href="/cart">去购物车结算 →</a>
+            </form>
+        </div>
     </section>
 
-    <section id="similar-items">
-        <h2>相似物品（{{ similar|length }} 件）</h2>
+    <section class="tb-section">
+        <div class="tb-section-head">
+            <h2>相似物品（{{ similar|length }} 件）</h2>
+            <span class="tb-sub">按物品相似度推荐</span>
+        </div>
         {% if similar %}
-        <ul class="similar-list">
-            {% for s in similar %}
-            <li>
-                <a href="/item?item_id={{ s.similar_item_id }}">{{ s.title }}</a>
-                <span class="sim-score">相似度 {{ "%.3f"|format(s.similarity) }}</span>
-            </li>
+        <ul class="tb-grid">
+            {% for it in similar %}
+            {% include "_product_card.html" %}
             {% endfor %}
         </ul>
         {% else %}

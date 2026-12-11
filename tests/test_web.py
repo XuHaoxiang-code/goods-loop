@@ -140,6 +140,40 @@ def test_search_no_result_and_login_gate(tmp_path):
     assert anonymous.get("/search?q=数据结构", follow_redirects=False).status_code == 303
 
 
+def test_mine_filter_by_category(tmp_path):
+    client = authed_client(tmp_path)
+    page = client.get("/mine?user_id=U1&category=图书").text
+
+    assert "为你推荐（1 条）" in page
+    rec_block = page.split("为你推荐")[1].split("我的评分记录")[0]
+    assert "考研英语" in rec_block
+    assert "衣架" not in rec_block  # 生活类被筛掉
+
+    empty = client.get("/mine?user_id=U1&category=数码").text
+    assert "为你推荐（0 条）" in empty
+
+
+def test_mine_sort_by_price(tmp_path):
+    client = authed_client(tmp_path)
+
+    asc = client.get("/mine?user_id=U1&sort=price_asc").text
+    asc_block = asc.split("为你推荐")[1].split("我的评分记录")[0]
+    assert asc_block.index("衣架") < asc_block.index("考研英语")  # 15 元 < 28 元
+
+    desc = client.get("/mine?user_id=U1&sort=price_desc").text
+    desc_block = desc.split("为你推荐")[1].split("我的评分记录")[0]
+    assert desc_block.index("考研英语") < desc_block.index("衣架")
+
+
+def test_mine_shows_method_label_and_reason(tmp_path):
+    client = authed_client(tmp_path)
+    page = client.get("/mine?user_id=U1").text
+    assert "内容推荐" in page      # content 的中文来源
+    assert "协同过滤" in page      # usercf 的中文来源
+    assert "推荐理由" in page
+    assert "你给《数据结构》打了5分" in page
+
+
 def write_price_table(cfg: dict) -> None:
     """写入定价表：I1 原价 20 → 现价 12.60（6.3 折），I2 原价 35 → 现价 28.00（8 折）。"""
     pd.DataFrame(

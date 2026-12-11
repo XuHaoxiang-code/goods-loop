@@ -98,6 +98,46 @@ def test_merge_limits_top_n(tmp_path):
     }
 
 
+def test_merge_caps_category_share(tmp_path):
+    """单品类占比上限生效：4 条名额、50% 上限时图书最多 2 条。"""
+    items = pd.DataFrame(
+        {
+            "item_id": ["B1", "B2", "B3", "B4", "D1", "D2"],
+            "category": ["图书", "图书", "图书", "图书", "数码", "数码"],
+        }
+    )
+    content = pd.DataFrame(
+        {
+            "user_id": ["U1"] * 6,
+            "item_id": ["B1", "B2", "B3", "B4", "D1", "D2"],
+            "score": [6.0, 5.0, 4.0, 3.0, 2.0, 1.0],
+            "source_item_id": ["S1"] * 6,
+            "source_title": ["参考书"] * 6,
+            "source_rating": [5] * 6,
+            "rank": [1, 2, 3, 4, 5, 6],
+        }
+    )
+    cf = pd.DataFrame(
+        columns=["user_id", "item_id", "score", "support_count", "rank"]
+    )
+    fallback = pd.DataFrame(
+        columns=["user_id", "item_id", "score", "dorm_support", "rank"]
+    )
+    cfg = {
+        "paths": {"recommendations": str(tmp_path / "recommendations.csv")},
+        "recommend": {"top_n": 4, "max_category_share": 0.5},
+        "columns": {"items": {"id": "item_id", "category": "category"}},
+    }
+
+    result = merge_recommendations(content, cf, fallback, cfg, items=items)
+
+    category_of = dict(zip(items["item_id"], items["category"], strict=True))
+    counts = result["item_id"].map(category_of).value_counts().to_dict()
+    assert len(result) == 4
+    assert counts.get("图书", 0) <= 2
+    assert counts.get("数码", 0) <= 2
+
+
 REC_PATH = ROOT / "data" / "clean" / "recommendations.csv"
 
 

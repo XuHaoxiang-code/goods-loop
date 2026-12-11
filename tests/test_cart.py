@@ -261,6 +261,7 @@ def test_cart_and_order_routes_require_login(cfg):
     for path, data in (
         ("/cart/add", {"item_id": "I1"}),
         ("/cart/remove", {"item_id": "I1"}),
+        ("/cart/quantity", {"item_id": "I1", "quantity": 2}),
         ("/order/create", {"payment_method": "支付宝"}),
     ):
         resp = anonymous.post(path, data=data, follow_redirects=False)
@@ -269,3 +270,49 @@ def test_cart_and_order_routes_require_login(cfg):
     # 未登录的提交不应产生任何购物车 / 订单数据
     assert fetch_rows(cfg, "SELECT COUNT(*) FROM cart_items")[0][0] == 0
     assert fetch_rows(cfg, "SELECT COUNT(*) FROM orders")[0][0] == 0
+
+
+# ============ 购物车数量（二手仅一件，封顶 1） ============
+
+
+def test_cart_quantity_defaults_to_one(cfg):
+    client = login_client(cfg)
+    client.post("/cart/add", data={"item_id": "I1"})
+
+    assert fetch_rows(cfg, "SELECT item_id, quantity FROM cart_items") == [("I1", 1)]
+    page = client.get("/cart").text
+    assert "二手物品通常只有一件" in page
+    assert "仅剩 1 件" in page  # 数量控件的悬浮提示
+
+
+def test_cart_quantity_is_capped_at_one(cfg):
+    client = login_client(cfg)
+    client.post("/cart/add", data={"item_id": "I1"})
+
+    for quantity in (2, 5, 99):
+        client.post("/cart/quantity", data={"item_id": "I1", "quantity": quantity})
+        rows = fetch_rows(cfg, "SELECT quantity FROM cart_items WHERE item_id = 'I1'")
+        assert rows == [(1,)]  # 二手物品数量封顶 1 件
+
+
+def test_cart_quantity_never_below_one(cfg):
+    client = login_client(cfg)
+    client.post("/cart/add", data={"item_id": "I1"})
+    client.post("/cart/quantity", data={"item_id": "I1", "quantity": 0})
+
+    rows = fetch_rows(cfg, "SELECT quantity FROM cart_items WHERE item_id = 'I1'")
+    assert rows == [(1,)]
+
+
+def test_order_items_snapshot_quantity(cfg):
+    client = login_client(cfg)
+    client.post("/cart/add", data={"item_id": "I1"})
+    resp = client.post(
+        "/order/create", data={"payment_method": "支付宝"}, follow_redirects=False
+    )
+    assert resp.status_code == 303
+
+    assert fetch_rows(cfg, "SELECT item_id, price, quantity FROM order_items") == [("I1", 20.0, 1)]
+    detail = client.get(resp.headers["location"]).text
+    assert "数量" in detail
+    assert "小计" in detail

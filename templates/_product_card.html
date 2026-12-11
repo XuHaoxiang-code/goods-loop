@@ -29,7 +29,7 @@
         {% if it.reason is defined %}
         <div class="tb-reason">推荐理由：{{ it.reason }}</div>
         {% endif %}
-        <form method="post" action="/cart/add" class="tb-add">
+        <form method="post" action="/cart/add" class="tb-add js-add-cart">
             <input type="hidden" name="item_id" value="{{ it.item_id }}">
             <button type="submit">加入购物车</button>
         </form>

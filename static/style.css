@@ -732,6 +732,25 @@ a { color: var(--tb-orange); }
 
 .auth-switch a { color: var(--tb-orange); text-decoration: none; }
 
+/* ============ 轻提示（加入购物车） ============ */
+.tb-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 44px;
+    z-index: 100;
+    padding: 10px 24px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(12px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.tb-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
 /* ============ 响应式 ============ */
 @media (max-width: 900px) {
     .tb-detail { grid-template-columns: 1fr; }

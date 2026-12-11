@@ -83,6 +83,8 @@ uv run ruff format src/   # 代码格式化
 - 账号表 `accounts` 与推荐数据集的 `users` 表**相互独立**：账号只是「登录门禁」，登录后仍从页面下拉框选择 `U0001~Uxxxx` 查看对应数据集用户的推荐。
 - `src/web.py` 接入 `SessionMiddleware`（签名 cookie），`/mine`、`/item`、`/search`、`/cart`、`/orders` 均需登录，未登录访问会 303 跳转到 `/login`；注册成功后自动登录。
 - 路由：`GET /`（→ `/mine`）、`GET/POST /login`、`GET/POST /register`、`GET /logout`；受保护页面 `GET /mine`、`GET /item`、`GET /search`、`GET /cart`、`GET /orders`、`GET /orders/{order_id}`，接口见下文搜索与购物车小节。
+- 我的推荐页：Top-30 商品卡片网格，支持按**分类筛选**、按**推荐得分 / 现价**排序，并展示推荐来源（内容推荐 / 协同过滤 / 双路命中 / 热门兜底）与推荐理由。
+- 推荐多样性：合并推荐时单个品类占比不超过 40%（`recommend.max_category_share`），避免 30 条推荐同类扎堆。
 
 ## 物品搜索
 

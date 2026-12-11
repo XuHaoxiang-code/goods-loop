@@ -46,16 +46,22 @@ def evaluate(
     cfg: dict,
     items: pd.DataFrame | None = None,
 ) -> dict[str, float]:
-    """功能 16：计算 Precision@10、Recall@10、Coverage。
+    """功能 16：计算 Precision@K、Recall@K、Coverage。
 
-    - Precision@10 = 推荐命中数 / 该用户推荐条数（≤10），对用户取平均
-    - Recall@10    = 推荐命中数 / 该用户测试集物品数，对用户取平均
+    - 推荐总条数由 TOP_N 决定（默认 30），评估时每用户只取前 eval_k 条（默认 10）
+    - Precision@K = 推荐命中数 / K
+    - Recall@K    = 推荐命中数 / 该用户测试集物品数，对用户取平均
     - Coverage     = 被推荐过的不同物品数 / 全库物品总数
     只评估同时出现在推荐结果与测试集中的用户。
     """
     user_col, item_col = "user_id", "item_id"
     if recommendations.empty or test.empty:
         return {"hits": 0, "precision": 0.0, "recall": 0.0, "coverage": 0.0, "evaluated_users": 0}
+
+    k = int(cfg.get("recommend", {}).get("eval_k", 10))
+    if "score" in recommendations.columns:
+        recommendations = recommendations.sort_values("score", ascending=False)
+    recommendations = recommendations.groupby(user_col, group_keys=False).head(k)
 
     rec_groups = recommendations.groupby(user_col)[item_col].apply(set)
     test_groups = test.groupby(user_col)[item_col].apply(set)

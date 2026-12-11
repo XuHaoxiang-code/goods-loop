@@ -67,7 +67,8 @@ behaviors: [浏览, 收藏, 成交]
 
 # ============ 推荐参数 ============
 recommend:
-  top_n: 10             # TOP_N
+  top_n: 30             # TOP_N：每个用户的推荐条数（我的推荐页展示上限）
+  eval_k: 10            # 评估时每用户只取前 eval_k 条，保持 Precision@10 口径
   neighbor_k: 20        # NEIGHBOR_K
   min_score: 1
   max_score: 5

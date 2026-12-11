@@ -36,12 +36,6 @@
             <li>标签：{{ info.tags }}</li>
             <li>评分人数：{{ stats.rating_count }} ｜ 平均分：{{ stats.avg_rating }}</li>
         </ul>
-        <p class="price-basis">
-            折扣依据：成色「{{ price.condition }}」系数 {{ "%.2f"|format(price.condition_factor) }}
-            × 已使用 {{ price.used_months }} 个月系数 {{ "%.2f"|format(price.usage_factor) }}
-            × 购买时间 {{ price.bought_at }} 系数 {{ "%.2f"|format(price.age_factor) }}
-            ＝ 折扣率 {{ "%.2f"|format(price.discount_rate) }}
-        </p>
         <form method="post" action="/cart/add" class="cart-action">
             <input type="hidden" name="item_id" value="{{ info.item_id }}">
             <button type="submit" class="btn-primary">加入购物车</button>

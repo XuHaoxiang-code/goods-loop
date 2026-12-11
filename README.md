@@ -93,7 +93,7 @@ uv run ruff format src/   # 代码格式化
 
 ## 折扣定价（现价展示）
 
-页面**主要显示折后现价**，原价以划线形式保留，并给出折扣标签（如「7.7 折」）与计算依据。
+页面**主要显示折后现价**，原价以划线形式保留，并给出折扣标签（如「7.7 折」）。
 
 - 折扣率 = **成色系数 × 使用时长系数 × 购买时间系数**，再夹在 `pricing.min_discount` ~ `pricing.max_discount` 之间；现价 = 原价 × 折扣率（保底 `pricing.min_price` 元）。
 - 成色：从 `title + tags` 识别「未拆封 / 几乎全新 / 九成新 / 八成新 / 七成新」，未命中记「未知」，系数见 `config.yaml` 的 `pricing.condition_factors`。

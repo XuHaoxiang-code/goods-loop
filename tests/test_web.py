@@ -167,7 +167,6 @@ def test_pages_show_discounted_price(tmp_path):
     assert "12.60 元" in page        # 现价
     assert "原价 20.00 元" in page    # 划线原价
     assert "6.3 折" in page          # 折扣标签
-    assert "折扣依据" in page         # 三项系数的计算说明
 
     search = client.get("/search?q=数据结构").text
     assert "12.60 元" in search and "20.00" in search

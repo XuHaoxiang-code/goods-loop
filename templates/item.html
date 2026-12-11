@@ -3,12 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <title>物品详情 - 校园好物循环</title>
-    <link rel="stylesheet" href="/static/style.css?v=3">
+    <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <header class="site-header">
     <h1>物品详情</h1>
     <a class="back" href="/mine">← 返回我的推荐</a>
+    <form method="get" action="/search" class="search-form">
+        <input type="search" name="q" placeholder="搜索物品 / 分类">
+        <button type="submit">搜索</button>
+    </form>
     <div class="auth-bar">
         <span class="auth-user">账号：{{ current_user }}</span>
         <a class="item-link" href="/logout">退出登录</a>

@@ -29,3 +29,6 @@ report/ui_preview/
 
 # 工具临时目录
 .trae-html-share-packages/
+
+.workbuddy/
+output/
